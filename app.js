@@ -103,16 +103,16 @@
   const OUTFIT_STYLES = [
     { id: 'robe', label: '기본 교복 망토', unlockType: 'free' },
     { id: 'vest', label: '기숙사 니트 조끼', unlockType: 'exam', examId: 3 },
-    { id: 'quidditch', label: '퀴디치 비행 망토', unlockType: 'exam', examId: 7 },
-    { id: 'yuleGala', label: '연말 연극 예복', unlockType: 'streak', streakDays: 6 }
+    { id: 'quidditch', label: '퀴디치 비행 망토', unlockType: 'exam', examId: 5 },
+    { id: 'yuleGala', label: '연말 연극 예복', unlockType: 'exam', examId: 8 }
   ];
   const CHAR_EFFECTS = [
     { id: 'none', label: '없음', unlockType: 'free' },
     { id: 'book', label: '마법 책', unlockType: 'free' },
     { id: 'wand', label: '마법 지팡이', unlockType: 'exam', examId: 1 },
     { id: 'sparkles', label: '별빛 반짝이', unlockType: 'streak', streakDays: 3 },
-    { id: 'wandSparkles', label: '지팡이 + 별빛', unlockType: 'streak', streakDays: 9 },
-    { id: 'bookSparkles', label: '책 + 별빛', unlockType: 'streak', streakDays: 12 }
+    { id: 'wandSparkles', label: '지팡이 + 별빛', unlockType: 'streak', streakDays: 4 },
+    { id: 'bookSparkles', label: '책 + 별빛', unlockType: 'exam', examId: 5 }
   ];
   const PAINT_PALETTE = [
     '#24150B', '#FFFFFF', '#FFE0C4', '#8C5223',
@@ -126,10 +126,10 @@
     { id: 'hornGlasses', label: '뿔테 안경', unlockType: 'free' },
     { id: 'hairpin', label: '헤어핀', unlockType: 'free' },
     { id: 'wizardScarf', label: '마법사 목도리', unlockType: 'exam', examId: 2 },
-    { id: 'catEars', label: '고양이 귀', unlockType: 'exam', examId: 4 },
-    { id: 'dogEars', label: '강아지 귀', unlockType: 'exam', examId: 5 },
-    { id: 'wizardHat', label: '마법사 모자', unlockType: 'exam', examId: 6 },
-    { id: 'rudolph', label: '루돌프 뿔', unlockType: 'exam', examId: 8 }
+    { id: 'catEars', label: '고양이 귀', unlockType: 'exam', examId: 3 },
+    { id: 'dogEars', label: '강아지 귀', unlockType: 'exam', examId: 4 },
+    { id: 'wizardHat', label: '마법사 모자', unlockType: 'exam', examId: 5 },
+    { id: 'rudolph', label: '루돌프 뿔', unlockType: 'exam', examId: 6 }
   ];
   // 《해리 포터와 마법사의 돌》 1권 명장면 20종 랜덤 포즈 후보
   const READING_POSES_20 = [
@@ -141,7 +141,7 @@
     { id: 'leviosaFeather', text: '깃털 공중부양 주문을 외우는 {name}' },
     { id: 'cauldronStir', text: '마법약 솥을 젓고 있는 {name}' },
     { id: 'invisCloak', text: '투명망토를 살짝 두른 {name}' },
-    { id: 'erisedMirror', text: '에리제드 거울을 바라보는 {name}' },
+    { id: 'erisedMirror', text: '소망의 거울을 바라보는 {name}' },
     { id: 'catchSnitch', text: '황금 스니치를 잡아 올린 {name}' },
     { id: 'gringottsKey', text: '그린고트 금고 열쇠를 쥔 {name}' },
     { id: 'ollivanderWand', text: '운명의 마법 지팡이를 고른 {name}' },
@@ -173,7 +173,7 @@
     { id: 'movingStairs', label: '움직이는 계단 홀' },
     { id: 'herbologyGreenhouse', label: '온실 약초학 교실' },
     { id: 'trophyRoom', label: '트로피룸' },
-    { id: 'erisedChamber', label: '에리제드 거울의 방' },
+    { id: 'erisedChamber', label: '소망의 거울 방' },
     { id: 'chessChamber', label: '거대 마법 체스판' },
     { id: 'owlery', label: '부엉이 사육탑' },
     { id: 'headmasterEntrance', label: '교장실 입구' }
