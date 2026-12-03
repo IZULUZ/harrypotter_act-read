@@ -100,10 +100,10 @@
     { id: 'soft', label: '은은하게' },
     { id: 'vivid', label: '발그레' }
   ];
-  const OUTFIT_STYLES = [
+const OUTFIT_STYLES = [
     { id: 'robe', label: '기본 교복 망토', unlockType: 'free' },
     { id: 'vest', label: '기숙사 니트 조끼', unlockType: 'exam', examId: 3 },
-    { id: 'quidditch', label: '퀴디치 비행 망토', unlockType: 'exam', examId: 5 },
+    { id: 'quidditch', label: '퀴디치 비행 망토', unlockType: 'exam', examId: 7 },
     { id: 'yuleGala', label: '연말 연극 예복', unlockType: 'exam', examId: 8 }
   ];
   const CHAR_EFFECTS = [
@@ -111,8 +111,8 @@
     { id: 'book', label: '마법 책', unlockType: 'free' },
     { id: 'wand', label: '마법 지팡이', unlockType: 'exam', examId: 1 },
     { id: 'sparkles', label: '별빛 반짝이', unlockType: 'streak', streakDays: 3 },
-    { id: 'wandSparkles', label: '지팡이 + 별빛', unlockType: 'streak', streakDays: 4 },
-    { id: 'bookSparkles', label: '책 + 별빛', unlockType: 'exam', examId: 5 }
+    { id: 'wandSparkles', label: '지팡이 + 별빛', unlockType: 'streak', streakDays: 5 },
+    { id: 'bookSparkles', label: '책 + 별빛', unlockType: 'exam', examId: 6 }
   ];
   const PAINT_PALETTE = [
     '#24150B', '#FFFFFF', '#FFE0C4', '#8C5223',
@@ -632,6 +632,15 @@
     return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
   }
 
+ function isSchoolDayGap(prevMs, curMs) {
+    const diffDays = Math.round((curMs - prevMs) / 86400000);
+    if (diffDays === 1) return true;
+    const prevDay = new Date(prevMs).getUTCDay(); // 5 = 금요일, 6 = 토요일
+    if (prevDay === 5 && diffDays <= 3) return true; // 금요일 → 월요일(3일 차이) 연속 인정
+    if (prevDay === 6 && diffDays <= 2) return true; // 토요일 → 월요일(2일 차이) 연속 인정
+    return false;
+  }
+
   function getStudentReadingStreak(st) {
     const journals = (st && Array.isArray(st.journals)) ? st.journals : [];
     const dateSet = new Set();
@@ -650,8 +659,7 @@
     for (let i = 1; i < dates.length; i++) {
       const prevMs = parseISODateUTC(dates[i - 1]);
       const curMs = parseISODateUTC(dates[i]);
-      const diffDays = Math.round((curMs - prevMs) / 86400000);
-      if (diffDays === 1) {
+      if (isSchoolDayGap(prevMs, curMs)) {
         run += 1;
         if (run > maxRun) maxRun = run;
       } else {
@@ -660,8 +668,9 @@
     }
     const todayMs = parseISODateUTC(getTodayISO());
     const lastMs = parseISODateUTC(dates[dates.length - 1]);
-    const gapFromToday = (todayMs !== null && lastMs !== null) ? Math.round((todayMs - lastMs) / 86400000) : 99;
-    const currentRun = gapFromToday <= 1 ? run : 0;
+    const isStillActive = (todayMs !== null && lastMs !== null) &&
+      (todayMs === lastMs || isSchoolDayGap(lastMs, todayMs));
+    const currentRun = isStillActive ? run : 0;
     return {
       current: currentRun,
       max: Math.max(prevMax, maxRun)
