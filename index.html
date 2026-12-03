@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>호그와트 연말 연극 준비반 · 이야기를 감상해요</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css" />
+  <!-- Firebase Compat SDK (오프라인/지연 시에도 localStorage 폴백으로 안전 동작) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js" defer></script>
+  <script src="./js/app.js" defer></script>
+</head>
+<body>
+  <div id="app-shell">
+    <!-- 상단 공통 HUD (해리포터 마루더즈 맵 비밀지도 양피지 탭 · 클릭 이동 가능 · 비밀의 방 제외) -->
+    <header id="global-hud" class="glass-hud hidden" aria-label="마루더즈 맵 이동 바 및 학생 상태">
+      <div class="hud-left">
+        <nav class="marauder-nav-strip" aria-label="마루더즈 맵 방 이동">
+          <span class="marauder-strip-label font-serif-bold">비밀지도</span>
+          <button type="button" class="marauder-nav-tab" data-nav="title">타이틀</button>
+          <span class="map-footstep">· ·</span>
+          <button type="button" class="marauder-nav-tab" data-nav="hub">필요의 방 입구</button>
+          <span class="map-footstep">· ·</span>
+          <button type="button" class="marauder-nav-tab" data-nav="records">기록의 방</button>
+          <span class="map-footstep">· ·</span>
+          <button type="button" class="marauder-nav-tab" data-nav="exams">시험의 방</button>
+          <span class="map-footstep">· ·</span>
+          <button type="button" class="marauder-nav-tab" data-nav="scripts">극본의 방</button>
+        </nav>
+      </div>
+      <div class="hud-right">
+        <div id="hud-student-chip" class="parchment-chip">
+          <canvas id="hud-mini-avatar" width="32" height="38" aria-hidden="true"></canvas>
+          <div class="hud-student-meta">
+            <span id="hud-student-name" class="font-serif-bold">1번 신입생</span>
+            <div class="hud-house-row">
+              <canvas id="hud-house-emblem" width="18" height="18" aria-hidden="true"></canvas>
+              <span id="hud-student-house" class="house-tag house-gryffindor">그리핀도르</span>
+            </div>
+          </div>
+        </div>
+        <div class="parchment-chip galleon-chip" title="보유 갈레온">
+          <span class="px-icon" data-icon="galleon"></span>
+          <span id="hud-galleon-count" class="font-bold">0</span>
+          <span>갈레온</span>
+        </div>
+        <button type="button" id="hud-btn-customize" class="pixel-btn btn-small btn-gold">
+          <span class="px-icon" data-icon="quill"></span>
+          <span>꾸미기</span>
+        </button>
+        <span id="sync-status-dot" class="sync-dot offline" title="저장 상태">기기 저장 중</span>
+      </div>
+    </header>
+
+    <!-- 1. 타이틀 화면 (출석번호 로그인 -> 로그인 후 자유 걷기 캐릭터 + 호그와트 메뉴) -->
+    <section id="screen-title" class="screen active" aria-label="타이틀 화면">
+      <canvas id="title-bg-canvas" aria-hidden="true"></canvas>
+
+      <div class="title-overlay">
+        <div class="title-plaque glass-panel">
+          <div class="plaque-subtitle">초등학교 5학년 2학기 국어 · 6. 이야기를 감상해요</div>
+          <h1 class="plaque-heading font-serif-bold">호그와트 연말 연극 준비반</h1>
+          <p class="plaque-desc">전설적인 선배 해리 포터의 1학년 시절을 우리 기숙사만의 연극으로 되살려 보자!</p>
+        </div>
+
+        <!-- 1-A. 처음 접속 시: 출석번호 로그인 카드 (번호만 선택해 간편 입장) -->
+        <div id="title-login-card" class="parchment-panel login-gate-card">
+          <div class="login-crest-row">
+            <canvas id="login-house-emblem" width="64" height="64" aria-hidden="true"></canvas>
+            <div>
+              <h2 class="font-serif-bold" style="margin:0;">호그와트 신입생 출석 확인</h2>
+              <p class="small-muted" style="margin:2px 0 0;">자신의 출석 번호를 선택해 바로 입장하세요. 이름/닉네임은 커스터마이징에서 설정한 값이 반영됩니다.</p>
+            </div>
+          </div>
+
+          <form id="title-login-form" class="pixel-form" style="margin-top:12px;">
+            <div class="field-group">
+              <label for="login-student-number">내 출석 번호 선택</label>
+              <select id="login-student-number" class="pixel-input"></select>
+            </div>
+            <button type="submit" id="btn-title-login" class="pixel-btn btn-hero btn-gold" style="margin-top:4px;">
+              <span class="px-icon" data-icon="door"></span>
+              <span>호그와트 입장하기</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- 1-B. 로그인 완료 후: 왼쪽 자유 이동 캐릭터 카드 + 오른쪽 호그와트 메뉴(비밀지도 감성) -->
+        <div id="title-lobby-grid" class="title-split-grid hidden">
+          <!-- 왼쪽 영역: 배경 상자 없이 호그와트 배경 위를 자유롭게 걷는 캐릭터 + 현황 카드 -->
+          <div class="title-left-character-area">
+            <div class="title-free-stage">
+              <canvas id="title-char-walk-canvas" width="380" height="216" aria-label="호그와트 배경 위를 걷는 내 캐릭터"></canvas>
+            </div>
+
+            <div class="glass-parchment-card title-status-card">
+              <div class="status-card-top">
+                <div class="status-identity-badge">
+                  <canvas id="title-house-emblem-mini" width="32" height="32" aria-hidden="true"></canvas>
+                  <span id="title-student-badge" class="font-serif-bold status-student-title">1번 신입생</span>
+                  <span id="title-stat-house" class="house-tag house-gryffindor">그리핀도르</span>
+                </div>
+                <button type="button" id="btn-title-switch-student" class="pixel-btn btn-small btn-glass-light">번호 다시 선택</button>
+              </div>
+
+              <div class="title-stats-grid">
+                <div class="stat-box">
+                  <span class="stat-label">보유 갈레온</span>
+                  <span id="title-stat-galleon" class="stat-value">1 갈레온</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">작성한 일지</span>
+                  <span id="title-stat-journals" class="stat-value">0편</span>
+                </div>
+                <div class="stat-box">
+                  <span class="stat-label">통과한 시험</span>
+                  <span id="title-stat-exams" class="stat-value">0 / 8</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 오른쪽 영역: 비밀지도(마루더즈 맵) 스타일 호그와트 메뉴 -->
+          <div class="marauder-menu-panel">
+            <div class="marauder-corner tl"></div>
+            <div class="marauder-corner tr"></div>
+            <div class="marauder-corner bl"></div>
+            <div class="marauder-corner br"></div>
+            <div class="menu-panel-title font-serif-bold">호그와트 메뉴</div>
+            <div class="marauder-dots-line">· · · ✦ · · ·</div>
+            <button type="button" id="btn-enter-hub" class="marauder-btn marauder-primary">
+              <span class="px-icon" data-icon="door"></span>
+              <span>필요의 방 입구 입장</span>
+            </button>
+            <button type="button" id="btn-open-customize" class="marauder-btn">
+              <span class="px-icon" data-icon="quill"></span>
+              <span>캐릭터 커스터마이징</span>
+            </button>
+            <div class="marauder-footnote">
+              <span class="px-icon" data-icon="lock"></span>
+              <span>기숙사는 선생님 모드에서 배정되며 학생은 바꿀 수 없습니다.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 오른쪽 아래 조용히 배치된 선생님 모드 버튼 -->
+      <button type="button" id="btn-open-teacher" class="pixel-btn btn-small btn-teacher-quiet">
+        <span class="px-icon" data-icon="key"></span>
+        <span>선생님 모드</span>
+      </button>
+    </section>
+
+    <!-- 2. 필요의 방 입구 (4개의 문 허브) -->
+    <section id="screen-hub" class="screen" aria-label="필요의 방 입구">
+      <div class="room-wrapper">
+        <div class="glass-panel hub-header hub-header-corridor">
+          <div class="hub-title-group">
+            <h2 class="font-serif-bold">필요의 방 입구</h2>
+            <p>원하는 방의 문을 클릭하거나 상단 마루더즈 맵 탭을 눌러 이동해 보세요.</p>
+          </div>
+          <div class="hub-corridor-stage-wrap">
+            <canvas id="hub-corridor-canvas" width="440" height="118" aria-label="필요의 방 입구 복도를 거니는 내 캐릭터 애니메이션"></canvas>
+          </div>
+          <div class="hub-right-controls">
+            <button type="button" id="btn-hub-to-title" class="pixel-btn btn-glass">
+              <span class="px-icon" data-icon="castle"></span>
+              <span>타이틀로</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="doors-grid doors-grid-4">
+          <button type="button" class="door-card glass-panel" data-door="records">
+            <div class="door-sprite-wrap">
+              <canvas class="door-canvas" data-door-type="records" width="120" height="150" aria-hidden="true"></canvas>
+            </div>
+            <div class="door-plaque parchment-card">
+              <h3 class="font-serif-bold">기록의 방</h3>
+              <p>아침 종이책 독서 노트를 쓰고 영수증 인증 카드와 갈레온을 받아요.</p>
+              <span id="door-badge-records" class="door-badge">일지 0편 작성됨</span>
+            </div>
+          </button>
+
+          <button type="button" class="door-card glass-panel" data-door="exams">
+            <div class="door-sprite-wrap">
+              <canvas class="door-canvas" data-door-type="exams" width="120" height="150" aria-hidden="true"></canvas>
+            </div>
+            <div class="door-plaque parchment-card">
+              <h3 class="font-serif-bold">시험의 방</h3>
+              <p>1~7단계 원작 퀴즈와 8단계 극본 요소 분류 시험에 도전해요.</p>
+              <span id="door-badge-exams" class="door-badge">제1시험 도전 가능</span>
+            </div>
+          </button>
+
+          <button type="button" class="door-card glass-panel" data-door="scripts">
+            <div class="door-sprite-wrap">
+              <canvas class="door-canvas" data-door-type="scripts" width="120" height="150" aria-hidden="true"></canvas>
+            </div>
+            <div class="door-plaque parchment-card">
+              <h3 class="font-serif-bold">극본의 방</h3>
+              <p>기숙사별 무대에서 역할을 나누고 블록 대본을 쌓아 하나로 합쳐요.</p>
+              <span id="door-badge-scripts" class="door-badge">4개 기숙사 무대</span>
+            </div>
+          </button>
+
+          <button type="button" id="hub-door-secret" class="door-card glass-panel door-locked" data-door="party">
+            <div class="door-sprite-wrap">
+              <canvas class="door-canvas" data-door-type="party" width="120" height="150" aria-hidden="true"></canvas>
+            </div>
+            <div class="door-plaque parchment-card">
+              <h3 class="font-serif-bold">비밀의 방</h3>
+              <p>???</p>
+              <span id="door-badge-party" class="door-badge locked">잠김</span>
+            </div>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 기록의 방 -->
+    <section id="screen-records" class="screen" aria-label="기록의 방">
+      <div class="room-wrapper">
+        <div class="status-window-panel glass-panel">
+          <canvas id="canvas-status-records" width="440" height="136" aria-label="기록의 방에서 깃펜으로 노트를 쓰는 캐릭터 애니메이션"></canvas>
+          <div class="status-window-info">
+            <h2 class="font-serif-bold">기록의 방 · 아침 독서 노트</h2>
+            <p>종이책으로 읽은 장면을 떠올리며 명대사와 인물의 성격, 인상 깊은 장면을 기록하세요. 일지를 완료하면 <strong>1 갈레온</strong>이 지급되며, 독서 영수증을 하루에 한 번 선생님께 제출할 수 있습니다.</p>
+            <div class="status-actions-row">
+              <button type="button" id="btn-records-to-hub" class="pixel-btn">← 필요의 방 입구</button>
+              <button type="button" id="btn-go-party-from-records" class="pixel-btn btn-emerald">
+                <span class="px-icon" data-icon="lock"></span>
+                <span id="party-unlock-btn-text">비밀의 방 (제출 후 열림)</span>
+              </button>
+              <button type="button" id="btn-records-to-exams" class="pixel-btn">시험의 방으로 →</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="records-layout">
+          <!-- 좌측: 독서 노트 작성 및 이전 노트 보기 -->
+          <div class="parchment-panel">
+            <div class="panel-header-row">
+              <h3 class="font-serif-bold">깃펜 독서 일지</h3>
+              <div class="journal-nav-controls">
+                <button type="button" id="btn-journal-prev" class="pixel-btn btn-small">◀ 이전 일지</button>
+                <button type="button" id="btn-journal-next" class="pixel-btn btn-small">다음 일지 ▶</button>
+                <button type="button" id="btn-journal-new" class="pixel-btn btn-small btn-gold">+ 새 일지</button>
+              </div>
+            </div>
+
+            <div class="journal-filter-row">
+              <label for="journal-history-select">저장된 일지 보기:</label>
+              <select id="journal-history-select" class="pixel-input"></select>
+            </div>
+
+            <form id="journal-form" class="pixel-form">
+              <div class="form-row-3">
+                <div class="field-group">
+                  <label for="journal-date">날짜</label>
+                  <input type="date" id="journal-date" class="pixel-input" required />
+                </div>
+                <div class="field-group">
+                  <label for="journal-chapter">읽은 챕터(장)</label>
+                  <input type="text" id="journal-chapter" class="pixel-input" placeholder="예: 5장 다이애건 앨리" required />
+                </div>
+                <div class="field-group">
+                  <label for="journal-pages">읽은 쪽수</label>
+                  <input type="text" id="journal-pages" class="pixel-input" placeholder="예: 88~112쪽" required />
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label for="journal-quote">오늘 고른 명대사</label>
+                <textarea id="journal-quote" class="pixel-input" rows="2" placeholder="마음에 남았던 대사를 그대로 옮겨 적어 보세요." required></textarea>
+              </div>
+
+              <div class="field-group">
+                <label for="journal-personality">인물의 성격이 드러나는 부분</label>
+                <textarea id="journal-personality" class="pixel-input" rows="2" placeholder="인물의 말이나 행동을 통해 어떤 성격인지 적어 보세요." required></textarea>
+              </div>
+
+              <div class="field-group">
+                <label for="journal-scene">인상 깊은 장면</label>
+                <textarea id="journal-scene" class="pixel-input" rows="3" placeholder="가장 머릿속에 생생하게 그려졌던 장면과 이유를 적어 보세요." required></textarea>
+              </div>
+
+              <div class="form-submit-row">
+                <span id="journal-save-feedback" class="save-feedback"></span>
+                <button type="submit" id="btn-save-journal" class="pixel-btn btn-gold">
+                  <span class="px-icon" data-icon="quill"></span>
+                  <span>독서 일지 완료 &amp; 1 갈레온 받기</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- 우측: 영수증 스타일 독서 인증 카드 (고풍스러운 양피지·황금 프레임, 하단 불필요 글 제거) -->
+          <div class="glass-panel receipt-panel">
+            <div class="panel-header-row">
+              <h3 class="font-serif-bold" style="color:#F6EBD3;">독서 인증 카드</h3>
+              <div class="receipt-top-btns">
+                <button type="button" id="btn-download-receipt" class="pixel-btn btn-small btn-gold">PNG로 저장</button>
+                <button type="button" id="btn-print-receipt" class="pixel-btn btn-small">독서 영수증 인쇄하기</button>
+              </div>
+            </div>
+
+            <div class="receipt-stage">
+              <div id="receipt-card" class="receipt-paper">
+                <div class="receipt-zig-top"></div>
+                <div class="receipt-inner">
+                  <div class="receipt-header">
+                    <div class="receipt-title font-serif-bold">호그와트 독서 인증 영수증</div>
+                    <div id="receipt-meta-line" class="receipt-sub">1번 신입생 · 그리핀도르</div>
+                  </div>
+                  <div class="receipt-pose-box antique-gold-frame">
+                    <span class="frame-filigree tl">✦</span>
+                    <span class="frame-filigree tr">✦</span>
+                    <span class="frame-filigree bl">✦</span>
+                    <span class="frame-filigree br">✦</span>
+                    <canvas id="receipt-pose-canvas" width="216" height="132" aria-label="호그와트 배경과 소품이 어우러진 캐릭터 독서 장면"></canvas>
+                    <div id="receipt-pose-label" class="receipt-pose-caption">해리 포터와 마법사의 돌 장면</div>
+                  </div>
+                  <div class="receipt-divider">--------------------------------</div>
+                  <div class="receipt-lines">
+                    <div><span class="r-key">날짜</span> <span id="receipt-date">-</span></div>
+                    <div><span class="r-key">분량</span> <span id="receipt-range">일지를 작성하면 발급됩니다</span></div>
+                  </div>
+                  <div class="receipt-divider">--------------------------------</div>
+                  <div class="receipt-block">
+                    <div class="r-label">[오늘 고른 명대사]</div>
+                    <div id="receipt-quote" class="r-text">"아직 작성된 일지가 없습니다."</div>
+                  </div>
+                  <div class="receipt-block">
+                    <div class="r-label">[인물의 성격]</div>
+                    <div id="receipt-personality" class="r-text">-</div>
+                  </div>
+                  <div class="receipt-block" style="margin-bottom:0;">
+                    <div class="r-label">[인상 깊은 장면]</div>
+                    <div id="receipt-scene" class="r-text">-</div>
+                  </div>
+                </div>
+                <div class="receipt-zig-bottom"></div>
+              </div>
+            </div>
+
+            <div class="receipt-submit-box">
+              <button type="button" id="btn-submit-receipt-teacher" class="pixel-btn btn-emerald" style="width:100%;">
+                <span class="px-icon" data-icon="envelope"></span>
+                <span>선생님께 독서 영수증 제출하기 (1일 1회)</span>
+              </button>
+              <div id="receipt-submit-status" class="receipt-submit-status">아직 오늘 영수증을 제출하지 않았습니다.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3-B. 비밀의 방 로비 & 기숙사 공간 (왼쪽 채팅 로그 · 가운데 캔버스 · 오른쪽 꾸미기 상점) -->
+    <section id="screen-party" class="screen" aria-label="비밀의 방">
+      <div class="room-wrapper room-wrapper-wide">
+        <div class="glass-panel party-topbar">
+          <div>
+            <h2 id="party-zone-title" class="font-serif-bold">비밀의 방 로비</h2>
+            <p id="party-zone-desc">???</p>
+          </div>
+          <div class="party-top-actions">
+            <button type="button" id="btn-toggle-decorate" class="pixel-btn btn-small">꾸미기 모드: 꺼짐</button>
+            <button type="button" id="btn-party-return-lobby" class="pixel-btn btn-small hidden">로비로 나가기</button>
+            <button type="button" id="btn-party-to-hub" class="pixel-btn btn-small">필요의 방 입구로</button>
+            <button type="button" id="btn-party-exit" class="pixel-btn btn-glass">나가기 (타이틀로)</button>
+          </div>
+        </div>
+
+        <div id="party-layout-grid" class="party-layout-3 decorate-off">
+          <!-- 왼쪽: 접속 로그 및 기숙사별 분리 채팅 -->
+          <div class="parchment-panel party-chat-panel">
+            <div class="panel-header-row" style="margin-bottom:8px;">
+              <h3 id="party-chat-title" class="font-serif-bold" style="font-size:1.12rem;">로비 대화 및 접속 기록</h3>
+            </div>
+            <div id="party-chat-log" class="party-chat-log" aria-live="polite"></div>
+            <form id="party-chat-form" class="party-chat-form">
+              <input type="text" id="party-chat-input" class="pixel-input" maxlength="100" placeholder="친구들에게 인사말을 남겨 보세요..." />
+              <button type="submit" class="pixel-btn btn-small btn-gold">전송</button>
+            </form>
+          </div>
+
+          <!-- 가운데: 비밀의 방 캔버스 -->
+          <div class="glass-panel party-canvas-panel">
+            <div class="party-canvas-toolbar">
+              <span id="party-placement-hint" class="placement-hint">꾸미기 모드가 꺼져 있어 자유롭게 구경하고 대화할 수 있습니다.</span>
+              <button type="button" id="btn-cancel-placement" class="pixel-btn btn-small hidden">배치/이동 취소</button>
+            </div>
+            <canvas id="party-canvas" width="760" height="440" aria-label="비밀의 방 로비 및 기숙사 꾸미기 공간"></canvas>
+            <div id="party-door-buttons" class="party-door-quickbar">
+              <span class="quickbar-label">기숙사 문:</span>
+              <button type="button" class="pixel-btn btn-small" data-party-door="그리핀도르">그리핀도르</button>
+              <button type="button" class="pixel-btn btn-small" data-party-door="래번클로">래번클로</button>
+              <button type="button" class="pixel-btn btn-small" data-party-door="후플푸프">후플푸프</button>
+              <button type="button" class="pixel-btn btn-small" data-party-door="슬리데린">슬리데린</button>
+            </div>
+          </div>
+
+          <!-- 오른쪽: 꾸미기 모드를 켰을 때만 나타나는 소품 & 가구 상점 -->
+          <div id="party-shop-panel" class="parchment-panel party-shop-panel hidden">
+            <h3 class="font-serif-bold" style="font-size:1.12rem;">소품 &amp; 가구 상점 (1 갈레온)</h3>
+            <p class="small-muted">원하는 소품을 고른 뒤 방 안을 클릭해 놓거나 내가 놓은 소품을 옮겨 보세요.</p>
+            <div id="party-shop-grid" class="shop-grid"></div>
+            <div class="party-placed-section">
+              <h4 class="font-serif-bold">이 방에 놓인 소품</h4>
+              <div id="party-placed-list" class="placed-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 시험의 방 -->
+    <section id="screen-exams" class="screen" aria-label="시험의 방">
+      <div class="room-wrapper">
+        <div class="status-window-panel glass-panel">
+          <canvas id="canvas-status-exams" width="440" height="136" aria-label="시험의 방에서 시험을 치르는 캐릭터 애니메이션"></canvas>
+          <div class="status-window-info">
+            <h2 class="font-serif-bold">시험의 방 · 호그와트 기초 마법 시험</h2>
+            <p>1~7시험은 《해리 포터와 마법사의 돌》 원작 내용을 꼼꼼히 읽어야 풀 수 있는 15문항, 8시험은 극본 요소(해설·대사·지문) 분류 15문항입니다. <strong>80점 이상</strong> 통과 시 다음 시험이 열립니다.</p>
+            <div class="status-actions-row">
+              <button type="button" id="btn-exams-to-records" class="pixel-btn">← 기록의 방</button>
+              <button type="button" id="btn-exams-to-hub" class="pixel-btn">필요의 방 입구로</button>
+              <button type="button" id="btn-exams-to-scripts" class="pixel-btn">극본의 방으로 →</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 통과한 시험 미니 편지함 -->
+        <div class="glass-panel passed-letters-tray">
+          <div class="tray-header">
+            <h3 class="font-serif-bold" style="color:#F6EBD3;">통과한 시험 성적표 편지함</h3>
+            <span id="passed-count-label" class="tray-count">통과: 0 / 8</span>
+          </div>
+          <div id="passed-letters-list" class="mini-letters-row">
+            <span class="empty-tray-msg">아직 통과한 시험이 없습니다. 첫 번째 시험에 도전해 보세요!</span>
+          </div>
+        </div>
+
+        <!-- 현재 도전 가능한 시험 1개만 표시 -->
+        <div id="current-exam-container" class="parchment-panel">
+          <div class="exam-sheet-header">
+            <div>
+              <span id="exam-stage-badge" class="door-badge">제1시험</span>
+              <h3 id="exam-title" class="font-serif-bold">제1시험 [1~2장]: 프리벳 가와 파충류관</h3>
+              <p id="exam-subtitle" class="small-muted">각 문항을 읽고 깃펜으로 정답을 표시한 뒤 제출하세요.</p>
+            </div>
+            <div class="exam-progress-box parchment-card">
+              <span id="exam-answered-count">0 / 15 답변</span>
+            </div>
+          </div>
+
+          <div id="exam-questions-list" class="exam-questions-list"></div>
+
+          <div class="exam-submit-bar">
+            <span id="exam-warning-text" class="save-feedback"></span>
+            <button type="button" id="btn-submit-exam" class="pixel-btn btn-gold">
+              <span class="px-icon" data-icon="envelope"></span>
+              <span>시험지 봉인하여 제출하기</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. 극본의 방 (실시간 모둠 동기화 + 해설·대사·지문 블록 스택 + 시작 추천 문구 + PNG/TXT 추출) -->
+    <section id="screen-scripts" class="screen" aria-label="극본의 방">
+      <div class="room-wrapper">
+        <div class="status-window-panel glass-panel">
+          <canvas id="canvas-status-scripts" width="440" height="136" aria-label="극본의 방 무대에서 대본 연습하는 캐릭터 애니메이션"></canvas>
+          <div class="status-window-info">
+            <h2 class="font-serif-bold">극본의 방 · 기숙사별 연극 무대</h2>
+            <p>우리 기숙사 무대에서 모둠원들과 실시간으로 역할을 나누고, <strong>해설 · 대사 · 지문</strong> 블록을 쌓아 대본을 완성하세요. 시작 추천 문구를 누르면 바로 이어 쓸 수 있습니다.</p>
+            <div class="status-actions-row">
+              <button type="button" id="btn-scripts-to-exams" class="pixel-btn">← 시험의 방</button>
+              <button type="button" id="btn-scripts-to-hub" class="pixel-btn">필요의 방 입구로</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 기숙사별 4개 무대 탭 + 실시간 모둠 변동 배너 -->
+        <div class="stage-tabs-bar">
+          <button type="button" class="pixel-btn stage-tab active" data-stage-house="그리핀도르">그리핀도르 무대 <span class="stage-dot" id="stage-dot-그리핀도르"></span></button>
+          <button type="button" class="pixel-btn stage-tab" data-stage-house="래번클로">래번클로 무대 <span class="stage-dot" id="stage-dot-래번클로"></span></button>
+          <button type="button" class="pixel-btn stage-tab" data-stage-house="후플푸프">후플푸프 무대 <span class="stage-dot" id="stage-dot-후플푸프"></span></button>
+          <button type="button" class="pixel-btn stage-tab" data-stage-house="슬리데린">슬리데린 무대 <span class="stage-dot" id="stage-dot-슬리데린"></span></button>
+        </div>
+
+        <div id="stage-live-sync-banner" class="glass-panel live-sync-banner">
+          <span>모둠 실시간 동기화 대기 중 · 블록을 추가·수정·업로드하면 같은 기숙사 무대 친구들에게 즉시 반영됩니다.</span>
+        </div>
+
+        <!-- 대본 작성 공간 <-> 업로드된 대본 합치기 전환 탭 -->
+        <div id="script-workspace-tabs" class="script-workspace-tabs" role="tablist" aria-label="극본 작업 공간 전환">
+          <button type="button" class="pixel-btn script-view-tab active" data-script-view="write" role="tab">✎ 대본 작성 공간</button>
+          <button type="button" class="pixel-btn script-view-tab" data-script-view="merge" role="tab">📜 업로드된 대본 합치기</button>
+        </div>
+
+        <div class="scripts-workspace">
+          <!-- 공간 1: 대본 작성 공간 -->
+          <div id="script-view-write" class="parchment-panel">
+            <div class="panel-header-row">
+              <h3 id="stage-current-title" class="font-serif-bold">그리핀도르 무대 대본 작업실</h3>
+              <span id="stage-upload-badge" class="door-badge">대기 중</span>
+            </div>
+
+            <div class="script-section-box">
+              <h4 class="font-serif-bold">1. 등장인물 배정</h4>
+              <div id="cast-list-container" class="cast-grid"></div>
+              <div class="cast-add-row">
+                <input type="text" id="cast-role-input" class="pixel-input" placeholder="배역 (예: 해그리드)" />
+                <input type="text" id="cast-actor-input" class="pixel-input" placeholder="학생 이름" />
+                <button type="button" id="btn-add-cast" class="pixel-btn btn-small">+ 배역 추가</button>
+              </div>
+            </div>
+
+            <div class="script-section-box">
+              <h4 class="font-serif-bold">2. 모둠별 부분 주제 및 블록 스택 대본</h4>
+              <div class="form-row-2">
+                <div class="field-group">
+                  <label for="script-part-select">작성할 부분 선택</label>
+                  <select id="script-part-select" class="pixel-input">
+                    <option value="part1">제1막 · 도입 (더즐리 집 ~ 해그리드의 등장)</option>
+                    <option value="part2">제2막 · 전개 (다이애건 앨리 ~ 기차와 입학식)</option>
+                    <option value="part3">제3막 · 절정 (호그와트 수업 ~ 트롤과 거울)</option>
+                    <option value="part4">제4막 · 결말 (마법사의 돌을 지키는 관문과 승리)</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label for="script-author-input">작성 모둠원 이름</label>
+                  <input type="text" id="script-author-input" class="pixel-input" placeholder="예: 3번 김하늘" />
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label for="script-topic-input">이 부분에서 꼭 살릴 주제</label>
+                <input type="text" id="script-topic-input" class="pixel-input" placeholder="예: 친구와의 우정과 용기" />
+              </div>
+
+              <!-- 해설 / 대사 / 지문 블록 추가기 + 시작 추천 문구 -->
+              <div class="block-builder-box">
+                <div class="block-type-tabs" role="group" aria-label="추가할 극본 블록 종류">
+                  <button type="button" class="pixel-btn btn-small block-type-btn active" data-btype="해설">해설 블록</button>
+                  <button type="button" class="pixel-btn btn-small block-type-btn" data-btype="대사">대사 블록</button>
+                  <button type="button" class="pixel-btn btn-small block-type-btn" data-btype="지문">지문 블록</button>
+                </div>
+                <div id="script-starter-chips" class="starter-chips-row"></div>
+                <div id="block-speaker-wrap" class="field-group hidden">
+                  <label for="script-block-speaker">말하는 인물</label>
+                  <input type="text" id="script-block-speaker" class="pixel-input" placeholder="예: 해리, 론, 헤르미온느" />
+                </div>
+                <div class="field-group">
+                  <label id="script-block-input-label" for="script-block-text">해설 내용 (때와 곳, 무대 상황)</label>
+                  <div class="block-input-row">
+                    <input type="text" id="script-block-text" class="pixel-input" placeholder="시작 추천 문구를 선택하거나 직접 이어서 적어 보세요." />
+                    <button type="button" id="btn-add-script-block" class="pixel-btn btn-small btn-gold">+ 스택에 추가</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 쌓인 블록 스택 목록 -->
+              <div class="opt-label">대본 블록 스택 (위에서 아래 순서대로 연극이 진행됩니다)</div>
+              <div id="script-blocks-stack" class="script-blocks-stack"></div>
+
+              <div class="form-submit-row">
+                <span id="script-save-feedback" class="save-feedback"></span>
+                <button type="button" id="btn-upload-script" class="pixel-btn btn-gold">
+                  <span class="px-icon" data-icon="quill"></span>
+                  <span>작성 완료 및 업로드하기</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 공간 2: 업로드된 대본 합치기 & 추출 공간 -->
+          <div id="script-view-merge" class="parchment-panel hidden">
+            <h3 class="font-serif-bold">업로드된 장면 현황 및 최종 대본 합치기</h3>
+            <div id="stage-parts-status" class="parts-status-list"></div>
+
+            <div class="merge-actions-box">
+              <button type="button" id="btn-merge-scripts" class="pixel-btn btn-gold">
+                <span class="px-icon" data-icon="book"></span>
+                <span>최종 극본 합치기</span>
+              </button>
+              <button type="button" id="btn-export-script-png" class="pixel-btn btn-emerald">PNG 이미지로 저장</button>
+              <button type="button" id="btn-export-txt" class="pixel-btn">.txt 저장</button>
+              <button type="button" id="btn-export-pdf" class="pixel-btn">인쇄하기</button>
+            </div>
+
+            <div id="merged-script-preview" class="merged-preview-box">
+              <p class="small-muted">'최종 극본 합치기'를 누르면 등장인물표와 업로드된 블록 극본이 한 편의 대본으로 정리됩니다.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 인쇄 전용 영역 -->
+    <section id="print-only-script" class="print-only"></section>
+  </div>
+
+  <!-- 모달 1: 캐릭터 커스터마이징 (24x32 고밀도 비율 · 기숙사별 동물 엠블럼) -->
+  <div id="modal-customize" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="customize-modal-title">
+    <div class="modal-sheet parchment-sheet">
+      <div class="modal-top-bar">
+        <h2 id="customize-modal-title" class="font-serif-bold">신입생 캐릭터 커스터마이징</h2>
+        <button type="button" id="btn-close-customize" class="pixel-btn btn-small btn-glass">닫기 ✕</button>
+      </div>
+
+      <!-- 상단 배정 기숙사 + 기숙사별 동물 픽셀 엠블럼 -->
+      <div class="customize-emblem-banner">
+        <div id="customize-house-label" class="customize-house-headline font-serif-bold">기숙사 : 그리핀도르 (사자)</div>
+        <canvas id="customize-house-emblem" width="112" height="112" aria-label="배정된 기숙사 동물 엠블럼"></canvas>
+      </div>
+
+      <div class="customize-grid">
+        <!-- 좌측 프리뷰 영역 -->
+        <div class="customize-preview-col">
+          <div class="preview-frame">
+            <button type="button" id="btn-randomize-char" class="pixel-btn btn-small preview-random-btn">
+              <span class="px-icon" data-icon="dice"></span>
+              <span>무작위</span>
+            </button>
+            <canvas id="customize-preview-canvas" width="170" height="200" aria-label="캐릭터 미리보기"></canvas>
+            <div class="preview-floor-line"></div>
+            <button type="button" id="btn-toggle-walk" class="pixel-btn btn-small preview-walk-btn">걷기: 켜짐</button>
+          </div>
+        </div>
+
+        <!-- 우측 선택 영역 -->
+        <div class="customize-options-col">
+          <div class="opt-row-identity">
+            <div class="field-group">
+              <label for="cust-number-locked">출석 번호 (고정)</label>
+              <input type="text" id="cust-number-locked" class="pixel-input input-locked" readonly />
+            </div>
+            <div class="field-group">
+              <label for="cust-name">닉네임(이름)</label>
+              <input type="text" id="cust-name" class="pixel-input" maxlength="12" placeholder="닉네임 입력" />
+            </div>
+          </div>
+
+          <div class="opt-section">
+            <div class="opt-label">피부 톤</div>
+            <div id="opt-skin-tones" class="swatch-row"></div>
+          </div>
+
+          <div id="customize-unlock-summary" class="customize-unlock-summary"></div>
+
+          <div class="opt-section">
+            <div class="opt-label">머리 스타일 (9종 · 잠금 없음 자유 선택)</div>
+            <div id="opt-hair-styles" class="tile-grid-3"></div>
+          </div>
+
+          <div class="opt-section">
+            <div class="opt-label">머리 색상 (잠금 없음 자유 선택)</div>
+            <div class="hair-color-wrap">
+              <div id="opt-hair-colors" class="swatch-row"></div>
+              <label class="color-picker-label">
+                <span>직접 선택</span>
+                <input type="color" id="cust-hair-color-picker" value="#221A18" />
+              </label>
+            </div>
+          </div>
+
+          <div class="opt-row-split">
+            <div class="opt-section">
+              <div class="opt-label">눈 모양 (기본 · 큰 눈 · 웃는 눈)</div>
+              <div id="opt-eye-shapes" class="tile-grid-3"></div>
+            </div>
+            <div class="opt-section">
+              <div class="opt-label">눈 색상</div>
+              <div id="opt-eye-colors" class="swatch-row"></div>
+            </div>
+          </div>
+
+          <div class="opt-section">
+            <div class="opt-label">볼 홍조 강도 (깔끔한 무입 표정 유지)</div>
+            <div id="opt-blush-levels" class="tile-grid-3"></div>
+          </div>
+
+          <div class="opt-section">
+            <div class="opt-label">의상 스타일 (4종 · 시험/연속 독서로 해금)</div>
+            <div id="opt-outfits" class="tile-grid-2"></div>
+          </div>
+
+          <div class="opt-section">
+            <div class="opt-label">기본 액세서리 (9종 · 시험 통과로 해금)</div>
+            <div id="opt-accessories" class="tile-grid-3"></div>
+          </div>
+
+          <div class="opt-section">
+            <div class="opt-label">손 소품 · 별빛 분위기 이펙트 (6종 · 시험/3일 연속 독서로 해금)</div>
+            <div id="opt-char-effects" class="tile-grid-3"></div>
+          </div>
+
+          <div id="opt-teacher-upgrades-section" class="opt-section">
+            <div class="opt-label">선생님 특별 해금 액세서리 (개별 지급)</div>
+            <div id="opt-teacher-accessories" class="tile-grid-3"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer-bar">
+        <span class="small-muted">독서 영수증 포즈는 날짜·번호에 따라 호그와트 배경과 해리포터 1권 20종 명장면으로 매일 새롭게 배정됩니다.</span>
+        <button type="button" id="btn-save-customize" class="pixel-btn btn-gold">캐릭터 저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 2: 선생님 모드 (코드: chchch) -->
+  <div id="modal-teacher" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="teacher-modal-title">
+    <div class="modal-sheet parchment-sheet modal-wide">
+      <div class="modal-top-bar">
+        <h2 id="teacher-modal-title" class="font-serif-bold">선생님 관리 모드</h2>
+        <button type="button" id="btn-close-teacher" class="pixel-btn btn-small btn-glass">닫기 ✕</button>
+      </div>
+
+      <!-- 잠금 화면 -->
+      <div id="teacher-auth-gate" class="teacher-gate">
+        <p>기숙사 배정, 학생별 특별 액세서리 지급, 독서 영수증 9분할 출력, 픽셀 소품 제작을 위해 선생님 코드를 입력하세요.</p>
+        <div class="teacher-code-row">
+          <input type="password" id="teacher-code-input" class="pixel-input" placeholder="선생님 코드 입력" />
+          <button type="button" id="btn-teacher-unlock" class="pixel-btn btn-gold">확인</button>
+        </div>
+        <span id="teacher-auth-error" class="error-text"></span>
+      </div>
+
+      <!-- 인증 후 관리 패널 -->
+      <div id="teacher-admin-panel" class="hidden">
+        <!-- 1. 우리 반 학생 수 & 기숙사 배정 -->
+        <div class="teacher-section">
+          <h3 class="font-serif-bold">1. 우리 반 학생 수 설정 및 기숙사 배정</h3>
+          <div class="class-size-row">
+            <label for="teacher-class-size-input">우리 반 전체 학생 수:</label>
+            <input type="number" id="teacher-class-size-input" class="pixel-input" min="1" max="45" value="25" style="width:90px;" />
+            <button type="button" id="btn-save-class-size" class="pixel-btn btn-small btn-gold">인원 저장</button>
+          </div>
+
+          <div class="roster-assign-box">
+            <div class="opt-label">출석 번호 클릭 기숙사 배정 (학생은 변경 불가)</div>
+            <p class="small-muted" style="margin:2px 0 8px;">먼저 아래에서 배정할 기숙사를 고른 뒤, 학생 번호 버튼을 클릭하면 즉시 배정·저장됩니다.</p>
+            <div id="roster-brush-bar" class="roster-brush-bar">
+              <button type="button" class="pixel-btn btn-small roster-brush-btn house-gryffindor active" data-house="그리핀도르">그리핀도르 (사자)</button>
+              <button type="button" class="pixel-btn btn-small roster-brush-btn house-ravenclaw" data-house="래번클로">래번클로 (독수리)</button>
+              <button type="button" class="pixel-btn btn-small roster-brush-btn house-hufflepuff" data-house="후플푸프">후플푸프 (오소리)</button>
+              <button type="button" class="pixel-btn btn-small roster-brush-btn house-slytherin" data-house="슬리데린">슬리데린 (뱀)</button>
+              <button type="button" class="pixel-btn btn-small roster-brush-btn roster-brush-clear" data-house="">배정 해제</button>
+            </div>
+            <div class="roster-actions-row">
+              <button type="button" id="btn-roster-auto-balance" class="pixel-btn btn-small btn-gold">4개 기숙사 고르게 자동 배분</button>
+              <button type="button" id="btn-roster-reset" class="pixel-btn btn-small btn-danger">전체 배정 초기화</button>
+            </div>
+            <div id="roster-house-summary" class="roster-house-summary"></div>
+            <div id="roster-number-grid" class="roster-number-grid"></div>
+          </div>
+        </div>
+
+        <!-- 2. 학생별 선생님 특별 해금 액세서리 개별 지급 -->
+        <div class="teacher-section">
+          <h3 class="font-serif-bold">2. 학생별 특별 액세서리 개별 지급/해금</h3>
+          <p class="small-muted">선택한 출석 번호의 학생에게만 특별한 액세서리를 해금해 줄 수 있습니다.</p>
+          <div class="unlock-student-row">
+            <label for="teacher-unlock-student-num">지급 대상 학생:</label>
+            <select id="teacher-unlock-student-num" class="pixel-input" style="width:140px;"></select>
+          </div>
+          <div id="teacher-individual-unlocks" class="individual-unlocks-grid"></div>
+        </div>
+
+        <!-- 3. 우리 반 독서 영수증 제출 현황 & 3x3 (9분할) PNG 출력 (2가지 모드) -->
+        <div class="teacher-section">
+          <div class="panel-header-row">
+            <h3 class="font-serif-bold" style="margin:0;">3. 독서 영수증 제출 현황 &amp; 9분할 인쇄</h3>
+            <span id="teacher-submitted-summary" class="door-badge">제출 0 / 25명</span>
+          </div>
+          <div id="teacher-submission-grid" class="submission-grid"></div>
+
+          <div class="teacher-print-modes-box">
+            <div class="block-type-tabs" role="tablist" aria-label="9분할 영수증 출력 모드">
+              <button type="button" class="pixel-btn btn-small teacher-print-mode-btn active" data-print-mode="student">모드 1 · 개별 학생 모아 인쇄</button>
+              <button type="button" class="pixel-btn btn-small teacher-print-mode-btn" data-print-mode="date">모드 2 · 반 전체 날짜별 인쇄</button>
+            </div>
+
+            <div class="nineup-filter-row">
+              <div id="print-filter-student-wrap" class="nineup-filter-group">
+                <label for="teacher-print-student-num">학생 선택:</label>
+                <select id="teacher-print-student-num" class="pixel-input" style="width:auto; min-width:130px;"></select>
+              </div>
+              <div id="print-filter-date-wrap" class="nineup-filter-group hidden">
+                <label for="teacher-print-date">날짜 선택:</label>
+                <select id="teacher-print-date" class="pixel-input" style="width:auto; min-width:160px;"></select>
+              </div>
+              <span id="teacher-print-mode-info" class="small-muted">선택된 영수증: 0장</span>
+            </div>
+
+            <div class="nineup-controls">
+              <label for="teacher-sheet-page">출력 페이지 (9개씩):</label>
+              <select id="teacher-sheet-page" class="pixel-input" style="width:auto; min-width:190px;"></select>
+              <button type="button" id="btn-download-9up-png" class="pixel-btn btn-small btn-gold">9분할 A4 PNG 저장</button>
+              <button type="button" id="btn-print-9up" class="pixel-btn btn-small btn-emerald">9분할 인쇄하기</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. 부분 관리 및 보상 -->
+        <div class="teacher-section">
+          <h3 class="font-serif-bold">4. 부분 관리 및 보상 지급</h3>
+          <div class="teacher-reset-row">
+            <button type="button" id="btn-teacher-grant-galleon" class="pixel-btn btn-small btn-gold">+5 갈레온 지급</button>
+            <button type="button" id="btn-reset-student" class="pixel-btn btn-small">현재 학생 기록만 비우기</button>
+            <button type="button" id="btn-reset-party" class="pixel-btn btn-small">비밀의 방 배치 비우기</button>
+            <button type="button" id="btn-reset-scripts" class="pixel-btn btn-small">극본 무대만 비우기</button>
+          </div>
+        </div>
+
+        <!-- 5. 선생님 미니 픽셀 그림판 & 투명 배경 소품 제작기 -->
+        <div class="teacher-section">
+          <h3 class="font-serif-bold">5. 16비트 미니 픽셀 그림판 (투명 배경 소품·액세서리 제작)</h3>
+          <p class="small-muted">직접 16×16 도트 캔버스에 색을 찍어 투명 배경의 픽셀아트 소품이나 액세서리를 만드세요. 오른쪽 미리보기에서 실제 적용 모습을 바로 확인할 수 있습니다.</p>
+
+          <div class="pixel-studio-grid">
+            <div class="studio-canvas-col">
+              <div class="studio-canvas-wrap">
+                <canvas id="pixel-paint-canvas" width="256" height="256" aria-label="16x16 픽셀 소품 그림판"></canvas>
+              </div>
+              <div class="studio-tools-row">
+                <button type="button" id="paint-tool-pen" class="pixel-btn btn-small btn-gold">연필</button>
+                <button type="button" id="paint-tool-eraser" class="pixel-btn btn-small">지우개</button>
+                <button type="button" id="paint-toggle-grid" class="pixel-btn btn-small">격자: 켜짐</button>
+                <button type="button" id="paint-tool-clear" class="pixel-btn btn-small btn-danger">전체 지우기</button>
+              </div>
+            </div>
+
+            <div class="studio-controls-col">
+              <div class="opt-label">팔레트 색상</div>
+              <div id="paint-palette-row" class="swatch-row"></div>
+              <label class="color-picker-label" style="margin-top:6px;">
+                <span>직접 색상 선택</span>
+                <input type="color" id="paint-custom-color" value="#FFD166" />
+              </label>
+
+              <div class="field-group" style="margin-top:8px;">
+                <label for="upgrade-name-input">소품 / 액세서리 이름</label>
+                <input type="text" id="upgrade-name-input" class="pixel-input" placeholder="예: 마법 촛대, 황금 별핀" />
+              </div>
+
+              <div class="form-row-2" style="margin-top:6px;">
+                <div class="field-group">
+                  <label for="upgrade-type-input">카테고리</label>
+                  <select id="upgrade-type-input" class="pixel-input">
+                    <option value="partyProp">비밀의 방 소품 (1 갈레온)</option>
+                    <option value="accessory">캐릭터 액세서리</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label for="upgrade-scale-input">배치 크기 배율: <strong id="upgrade-scale-label">1.0배</strong></label>
+                  <input type="range" id="upgrade-scale-input" min="0.5" max="3.0" step="0.25" value="1.0" />
+                </div>
+              </div>
+
+              <div class="studio-save-row">
+                <div class="studio-live-previews">
+                  <div class="studio-mini-preview-box">
+                    <span class="small-muted">투명 도트</span>
+                    <canvas id="paint-preview-canvas" width="48" height="48" aria-hidden="true"></canvas>
+                  </div>
+                  <div class="studio-mini-preview-box">
+                    <span class="small-muted">실제 적용 모습</span>
+                    <canvas id="paint-context-preview" width="120" height="92" aria-label="소품/액세서리 실제 적용 미리보기"></canvas>
+                  </div>
+                </div>
+                <button type="button" id="btn-add-upgrade" class="pixel-btn btn-gold">+ 소품 저장하기</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="teacher-upgrades-list" class="upgrades-list" style="margin-top:12px;"></div>
+        </div>
+
+        <!-- 6. 최하단 전체 초기화 (선생님 코드 재확인 필수) -->
+        <div class="teacher-section teacher-danger-zone">
+          <h3 class="font-serif-bold" style="color:#8C1D18;">6. 전체 초기화 (주의)</h3>
+          <p class="small-muted">모든 학생의 독서 일지, 시험 성적, 갈레온, 기숙사 배정, 특별 액세서리, 비밀의 방, 극본 무대 기록을 완전히 초기화합니다.</p>
+          <button type="button" id="btn-full-reset-open" class="pixel-btn btn-danger">전체 초기화</button>
+
+          <div id="full-reset-confirm-box" class="full-reset-confirm-box hidden">
+            <label for="full-reset-code-input" class="font-bold">안전을 위해 선생님 코드를 한 번 더 입력하세요:</label>
+            <div class="teacher-code-row">
+              <input type="password" id="full-reset-code-input" class="pixel-input" placeholder="선생님 코드 입력 후 확인" />
+              <button type="button" id="btn-full-reset-confirm" class="pixel-btn btn-danger">최종 초기화 실행</button>
+              <button type="button" id="btn-full-reset-cancel" class="pixel-btn btn-small">취소</button>
+            </div>
+            <span id="full-reset-error" class="error-text"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 3: 시험 성적표 편지 봉투 애니메이션 -->
+  <div id="modal-exam-report" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="report-exam-title">
+    <div class="report-stage">
+      <div id="envelope-anim-box" class="envelope-box">
+        <div class="envelope-flap"></div>
+        <div class="wax-seal">H</div>
+        <div class="envelope-letter parchment-sheet">
+          <div class="report-header">
+            <span id="report-badge" class="door-badge">성적표</span>
+            <h2 id="report-exam-title" class="font-serif-bold">제1시험 성적 통지서</h2>
+          </div>
+
+          <div class="report-body-grid">
+            <div class="report-score-side">
+              <div id="report-score-number" class="score-big">100점</div>
+              <div id="report-correct-count" class="score-sub">15문항 중 15문항 정답</div>
+              <div id="report-pass-banner" class="pass-banner pass">합격! 다음 시험이 열렸습니다!</div>
+              <p class="report-privacy-note">※ 호그와트 규정에 따라 틀린 문항 번호와 정답은 공개되지 않습니다.</p>
+            </div>
+            <div class="report-reaction-side">
+              <canvas id="report-reaction-canvas" width="128" height="128" aria-label="성적에 따른 캐릭터 반응"></canvas>
+              <span id="report-reaction-caption" class="small-muted">기쁨의 점프!</span>
+            </div>
+          </div>
+
+          <div class="report-actions">
+            <button type="button" id="btn-close-report" class="pixel-btn btn-gold">확인</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 알림 토스트 -->
+  <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
+</body>
+</html>
