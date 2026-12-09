@@ -7,11 +7,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="./style.css?v=3" />
+  <link rel="stylesheet" href="./css/style.css" />
   <!-- Firebase Compat SDK (오프라인/지연 시에도 localStorage 폴백으로 안전 동작) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js" defer></script>
-  <script src="./app.js?v=3" defer></script>
+  <script src="./js/app.js" defer></script>
 </head>
 <body>
   <div id="app-shell">
@@ -228,7 +228,7 @@
           <canvas id="canvas-status-records" width="440" height="136" aria-label="기록의 방에서 깃펜으로 노트를 쓰는 캐릭터 애니메이션"></canvas>
           <div class="status-window-info">
             <h2 class="font-serif-bold">기록의 방 · 아침 독서 노트</h2>
-            <p>종이책으로 읽은 장면을 떠올리며 명대사와 인물의 성격, 인상 깊은 장면을 기록하세요. 일지를 완료하면 <strong>1 갈레온</strong>이 지급되며, 독서 영수증을 하루에 한 번 선생님께 제출할 수 있습니다.</p>
+            <p>종이책으로 읽은 장면을 떠올리며 명대사와 인물의 성격, 인상 깊은 장면을 기록하세요. 일지를 완료하면 <strong>1 갈레온</strong>이 지급됩니다. <strong>과거 독서노트와 갈레온은 계속 누적</strong>되며, <strong>독서 영수증 제출과 비밀의 방 입장은 오늘 날짜 기준으로 하루 1회</strong> 갱신됩니다.</p>
             <div class="status-actions-row">
               <button type="button" id="btn-records-to-hub" class="pixel-btn">← 필요의 방 입구</button>
               <button type="button" id="btn-go-party-from-records" class="pixel-btn btn-emerald">
@@ -350,9 +350,10 @@
             <div class="receipt-submit-box">
               <button type="button" id="btn-submit-receipt-teacher" class="pixel-btn btn-emerald" style="width:100%;">
                 <span class="px-icon" data-icon="envelope"></span>
-                <span>선생님께 독서 영수증 제출하기 (1일 1회)</span>
+                <span id="btn-submit-receipt-label">선생님께 오늘 독서 영수증 제출하기 (하루 1회)</span>
               </button>
-              <div id="receipt-submit-status" class="receipt-submit-status">아직 오늘 영수증을 제출하지 않았습니다.</div>
+              <div id="receipt-submit-status" class="receipt-submit-status">오늘 영수증을 아직 제출하지 않았습니다.</div>
+              <div class="daily-policy-note">※ 과거 독서노트와 보유 갈레온은 초기화되지 않고 계속 누적되며, 영수증 제출 및 비밀의 방 입장은 날짜별로 하루 1회 가능합니다.</div>
             </div>
           </div>
         </div>
@@ -779,33 +780,59 @@
         <div class="teacher-section">
           <div class="panel-header-row">
             <h3 class="font-serif-bold" style="margin:0;">3. 독서 영수증 제출 현황 &amp; 9분할 인쇄</h3>
-            <span id="teacher-submitted-summary" class="door-badge">제출 0 / 25명</span>
+            <div class="teacher-live-badges">
+              <span id="teacher-live-sync-pill" class="teacher-live-pill">실시간 연동 중</span>
+              <span id="teacher-submitted-summary" class="door-badge">오늘 제출 0 / 25명</span>
+            </div>
+          </div>
+          <p id="teacher-daily-policy-desc" class="small-muted teacher-policy-banner">
+            ※ 위 제출 현황판은 <strong>오늘 날짜 기준으로 매일 자동 초기화</strong>되어 오늘 제출·작성한 학생만 표시됩니다. 과거 날짜의 영수증과 학생별 누적 독서노트·갈레온은 그대로 보관되며, 아래 날짜 선택에서 언제든 출력할 수 있습니다.
+          </p>
+          <div class="teacher-legend-row">
+            <span class="legend-chip submitted">초록: 오늘 영수증 제출 완료</span>
+            <span class="legend-chip written-today">노랑: 오늘 일지 작성 완료 (영수증 미제출)</span>
+            <span class="legend-chip empty">베이지: 오늘 미작성</span>
           </div>
           <div id="teacher-submission-grid" class="submission-grid"></div>
 
           <div class="teacher-print-modes-box">
             <div class="block-type-tabs" role="tablist" aria-label="9분할 영수증 출력 모드">
-              <button type="button" class="pixel-btn btn-small teacher-print-mode-btn active" data-print-mode="student">모드 1 · 개별 학생 모아 인쇄</button>
-              <button type="button" class="pixel-btn btn-small teacher-print-mode-btn" data-print-mode="date">모드 2 · 반 전체 날짜별 인쇄</button>
+              <button type="button" class="pixel-btn btn-small teacher-print-mode-btn active" data-print-mode="date">모드 1 · 날짜별 반 전체 인쇄</button>
+              <button type="button" class="pixel-btn btn-small teacher-print-mode-btn" data-print-mode="student">모드 2 · 개별 학생 모아 인쇄</button>
             </div>
 
             <div class="nineup-filter-row">
-              <div id="print-filter-student-wrap" class="nineup-filter-group">
+              <div id="print-filter-date-wrap" class="nineup-filter-group">
+                <label for="teacher-print-date">날짜 선택:</label>
+                <select id="teacher-print-date" class="pixel-input" style="width:auto; min-width:170px;"></select>
+              </div>
+              <div id="print-filter-student-wrap" class="nineup-filter-group hidden">
                 <label for="teacher-print-student-num">학생 선택:</label>
                 <select id="teacher-print-student-num" class="pixel-input" style="width:auto; min-width:130px;"></select>
-              </div>
-              <div id="print-filter-date-wrap" class="nineup-filter-group hidden">
-                <label for="teacher-print-date">날짜 선택:</label>
-                <select id="teacher-print-date" class="pixel-input" style="width:auto; min-width:160px;"></select>
               </div>
               <span id="teacher-print-mode-info" class="small-muted">선택된 영수증: 0장</span>
             </div>
 
+            <div id="teacher-print-target-chips" class="print-target-chips"></div>
+
             <div class="nineup-controls">
-              <label for="teacher-sheet-page">출력 페이지 (9개씩):</label>
+              <label for="teacher-sheet-page">미리보기 페이지 (9개씩):</label>
               <select id="teacher-sheet-page" class="pixel-input" style="width:auto; min-width:190px;"></select>
-              <button type="button" id="btn-download-9up-png" class="pixel-btn btn-small btn-gold">9분할 A4 PNG 저장</button>
-              <button type="button" id="btn-print-9up" class="pixel-btn btn-small btn-emerald">9분할 인쇄하기</button>
+              <button type="button" id="btn-download-9up-png" class="pixel-btn btn-small btn-gold">전체 페이지 9분할 PNG 순차 저장</button>
+              <button type="button" id="btn-download-9up-current-png" class="pixel-btn btn-small">현재 페이지만 PNG 저장</button>
+              <button type="button" id="btn-print-9up" class="pixel-btn btn-small btn-emerald">전체 페이지 9분할 인쇄하기</button>
+            </div>
+            <div id="teacher-download-progress" class="small-muted hidden" style="font-weight:700; color:#236B43;"></div>
+
+            <div class="nineup-preview-box">
+              <div class="nineup-preview-header">
+                <span class="font-bold">선택 페이지 9분할 미리보기</span>
+                <span id="teacher-preview-page-caption" class="small-muted">1 / 1 페이지</span>
+              </div>
+              <div id="teacher-9up-preview-wrap" class="nineup-preview-wrap">
+                <canvas id="teacher-9up-preview-canvas" width="540" height="764" aria-label="9분할 독서 영수증 미리보기"></canvas>
+                <div id="teacher-9up-preview-empty" class="small-muted hidden">선택한 날짜/학생에 해당하는 독서 영수증이 아직 없습니다.</div>
+              </div>
             </div>
           </div>
         </div>
