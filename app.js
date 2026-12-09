@@ -100,19 +100,19 @@
     { id: 'soft', label: '은은하게' },
     { id: 'vivid', label: '발그레' }
   ];
-const OUTFIT_STYLES = [
+  const OUTFIT_STYLES = [
     { id: 'robe', label: '기본 교복 망토', unlockType: 'free' },
     { id: 'vest', label: '기숙사 니트 조끼', unlockType: 'exam', examId: 3 },
     { id: 'quidditch', label: '퀴디치 비행 망토', unlockType: 'exam', examId: 7 },
-    { id: 'yuleGala', label: '연말 연극 예복', unlockType: 'exam', examId: 8 }
+    { id: 'yuleGala', label: '연말 연극 예복', unlockType: 'streak', streakDays: 6 }
   ];
   const CHAR_EFFECTS = [
     { id: 'none', label: '없음', unlockType: 'free' },
     { id: 'book', label: '마법 책', unlockType: 'free' },
     { id: 'wand', label: '마법 지팡이', unlockType: 'exam', examId: 1 },
     { id: 'sparkles', label: '별빛 반짝이', unlockType: 'streak', streakDays: 3 },
-    { id: 'wandSparkles', label: '지팡이 + 별빛', unlockType: 'streak', streakDays: 5 },
-    { id: 'bookSparkles', label: '책 + 별빛', unlockType: 'exam', examId: 6 }
+    { id: 'wandSparkles', label: '지팡이 + 별빛', unlockType: 'streak', streakDays: 9 },
+    { id: 'bookSparkles', label: '책 + 별빛', unlockType: 'streak', streakDays: 12 }
   ];
   const PAINT_PALETTE = [
     '#24150B', '#FFFFFF', '#FFE0C4', '#8C5223',
@@ -126,10 +126,10 @@ const OUTFIT_STYLES = [
     { id: 'hornGlasses', label: '뿔테 안경', unlockType: 'free' },
     { id: 'hairpin', label: '헤어핀', unlockType: 'free' },
     { id: 'wizardScarf', label: '마법사 목도리', unlockType: 'exam', examId: 2 },
-    { id: 'catEars', label: '고양이 귀', unlockType: 'exam', examId: 3 },
-    { id: 'dogEars', label: '강아지 귀', unlockType: 'exam', examId: 4 },
-    { id: 'wizardHat', label: '마법사 모자', unlockType: 'exam', examId: 5 },
-    { id: 'rudolph', label: '루돌프 뿔', unlockType: 'exam', examId: 6 }
+    { id: 'catEars', label: '고양이 귀', unlockType: 'exam', examId: 4 },
+    { id: 'dogEars', label: '강아지 귀', unlockType: 'exam', examId: 5 },
+    { id: 'wizardHat', label: '마법사 모자', unlockType: 'exam', examId: 6 },
+    { id: 'rudolph', label: '루돌프 뿔', unlockType: 'exam', examId: 8 }
   ];
   // 《해리 포터와 마법사의 돌》 1권 명장면 20종 랜덤 포즈 후보
   const READING_POSES_20 = [
@@ -141,7 +141,7 @@ const OUTFIT_STYLES = [
     { id: 'leviosaFeather', text: '깃털 공중부양 주문을 외우는 {name}' },
     { id: 'cauldronStir', text: '마법약 솥을 젓고 있는 {name}' },
     { id: 'invisCloak', text: '투명망토를 살짝 두른 {name}' },
-    { id: 'erisedMirror', text: '소망의 거울을 바라보는 {name}' },
+    { id: 'erisedMirror', text: '에리제드 거울을 바라보는 {name}' },
     { id: 'catchSnitch', text: '황금 스니치를 잡아 올린 {name}' },
     { id: 'gringottsKey', text: '그린고트 금고 열쇠를 쥔 {name}' },
     { id: 'ollivanderWand', text: '운명의 마법 지팡이를 고른 {name}' },
@@ -173,7 +173,7 @@ const OUTFIT_STYLES = [
     { id: 'movingStairs', label: '움직이는 계단 홀' },
     { id: 'herbologyGreenhouse', label: '온실 약초학 교실' },
     { id: 'trophyRoom', label: '트로피룸' },
-    { id: 'erisedChamber', label: '소망의 거울 방' },
+    { id: 'erisedChamber', label: '에리제드 거울의 방' },
     { id: 'chessChamber', label: '거대 마법 체스판' },
     { id: 'owlery', label: '부엉이 사육탑' },
     { id: 'headmasterEntrance', label: '교장실 입구' }
@@ -488,9 +488,11 @@ const OUTFIT_STYLES = [
   const appState = {
     loggedIn: false,
     student: createDefaultStudent(1),
+    allStudents: {}, // key: "num_{번호}" -> 전체 학생 실시간 캐시 (교사 모드 실시간 반영용)
     shared: createDefaultShared(),
     currentScreen: 'title',
     currentJournalIndex: -1,
+    currentJournalId: '',
     partyZone: 'lobby',
     decorateMode: false,
     pendingShopItem: null,
@@ -504,9 +506,18 @@ const OUTFIT_STYLES = [
     hubWalk: { x: 0.5, targetX: 0.72, dir: 1, pauseUntil: 0 },
     animTick: 0,
     firebaseReady: false,
+    firebaseConnected: false,
     dbRef: null,
+    dbRoot: null,
+    studentListenerNum: null,
+    studentListenerRef: null,
+    studentListenerCb: null,
+    pendingStudentPatches: {},
+    lastKnownDateISO: '',
+    lastLiveSyncAt: '',
+    isDownloading9Up: false,
     teacherUnlocked: false,
-    teacherPrintMode: 'student',
+    teacherPrintMode: 'date',
     teacherRosterBrush: '그리핀도르',
     paint: {
       pixels: new Array(256).fill(null),
@@ -518,14 +529,83 @@ const OUTFIT_STYLES = [
   };
 
   /* ------------------------------------------------------------------------
-     4. 안전한 로컬/Firebase 저장 및 동기화 (try-catch 보호)
+     4. 안전한 로컬/Firebase 저장 및 동기화 (부분 병합 · 재연결 복구 · 초안 보호)
      ------------------------------------------------------------------------ */
+  const STORAGE_KEY_PENDING_PATCHES = 'hw_play_rpg_pending_patches_v2';
+
   function getStudentSlotKey(num) {
     return STORAGE_KEY_STATE + '_num_' + (Number(num) || 1);
   }
 
   function getJournalDraftKey(num) {
     return STORAGE_KEY_STATE + '_journal_draft_num_' + (Number(num) || 1);
+  }
+
+  function loadPendingPatchesLocal() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_PENDING_PATCHES);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object') ? parsed : {};
+    } catch (err) {
+      return {};
+    }
+  }
+
+  function savePendingPatchesLocal() {
+    try {
+      const keys = Object.keys(appState.pendingStudentPatches || {});
+      if (keys.length === 0) {
+        localStorage.removeItem(STORAGE_KEY_PENDING_PATCHES);
+      } else {
+        localStorage.setItem(STORAGE_KEY_PENDING_PATCHES, JSON.stringify(appState.pendingStudentPatches));
+      }
+    } catch (err) {
+      // ignore
+    }
+  }
+
+  function queuePendingStudentPatch(numKey, patchObj) {
+    if (!numKey || !patchObj || typeof patchObj !== 'object') return;
+    if (!appState.pendingStudentPatches) appState.pendingStudentPatches = {};
+    appState.pendingStudentPatches[numKey] = Object.assign(
+      {},
+      appState.pendingStudentPatches[numKey] || {},
+      patchObj
+    );
+    savePendingPatchesLocal();
+  }
+
+  function flushPendingStudentPatches() {
+    if (!appState.firebaseReady || !appState.firebaseConnected || !appState.dbRef) return;
+    const pending = appState.pendingStudentPatches || {};
+    const keys = Object.keys(pending);
+    if (keys.length === 0) return;
+    keys.forEach((numKey) => {
+      const patch = pending[numKey];
+      if (!patch || typeof patch !== 'object' || Object.keys(patch).length === 0) {
+        delete pending[numKey];
+        savePendingPatchesLocal();
+        return;
+      }
+      const patchCopy = Object.assign({}, patch);
+      appState.dbRef.child('students/' + numKey).update(patchCopy).then(() => {
+        if (appState.pendingStudentPatches[numKey]) {
+          // 전송한 키만 정리 (그 사이 새로 쌓인 키는 보존)
+          Object.keys(patchCopy).forEach((k) => {
+            if (JSON.stringify(appState.pendingStudentPatches[numKey][k]) === JSON.stringify(patchCopy[k])) {
+              delete appState.pendingStudentPatches[numKey][k];
+            }
+          });
+          if (Object.keys(appState.pendingStudentPatches[numKey]).length === 0) {
+            delete appState.pendingStudentPatches[numKey];
+          }
+          savePendingPatchesLocal();
+        }
+      }).catch(() => {
+        // 다음 재연결 시 재시도
+      });
+    });
   }
 
   function loadJournalDraft(num) {
@@ -539,23 +619,58 @@ const OUTFIT_STYLES = [
     }
   }
 
+  function hasMeaningfulDraftContent(draft) {
+    if (!draft || typeof draft !== 'object') return false;
+    return Boolean(
+      (draft.chapter && draft.chapter.length) ||
+      (draft.pages && draft.pages.length) ||
+      (draft.quote && draft.quote.length) ||
+      (draft.personality && draft.personality.length) ||
+      (draft.scene && draft.scene.length)
+    );
+  }
+
   function saveJournalDraft() {
-    if (appState.currentJournalIndex >= 0) return;
     try {
-      const num = appState.student.number;
+      const st = appState.student;
+      const num = st.number;
+      const idx = appState.currentJournalIndex;
+      const isEditing = idx >= 0 && st.journals[idx];
       const draft = {
+        mode: isEditing ? 'edit' : 'new',
+        journalIndex: isEditing ? idx : -1,
+        journalId: isEditing ? (st.journals[idx].id || '') : '',
         date: (document.getElementById('journal-date') || {}).value || getTodayISO(),
         chapter: (document.getElementById('journal-chapter') || {}).value || '',
         pages: (document.getElementById('journal-pages') || {}).value || '',
         quote: (document.getElementById('journal-quote') || {}).value || '',
         personality: (document.getElementById('journal-personality') || {}).value || '',
-        scene: (document.getElementById('journal-scene') || {}).value || ''
+        scene: (document.getElementById('journal-scene') || {}).value || '',
+        savedAt: Date.now()
       };
-      const hasContent = Boolean(
-        draft.chapter.length || draft.pages.length || draft.quote.length ||
-        draft.personality.length || draft.scene.length
-      );
-      if (hasContent) {
+
+      if (isEditing) {
+        const orig = st.journals[idx];
+        const isDirty = (
+          draft.date !== (orig.date || '') ||
+          draft.chapter !== (orig.chapter || '') ||
+          draft.pages !== (orig.pages || '') ||
+          draft.quote !== (orig.quote || '') ||
+          draft.personality !== (orig.personality || '') ||
+          draft.scene !== (orig.scene || '')
+        );
+        if (isDirty) {
+          localStorage.setItem(getJournalDraftKey(num), JSON.stringify(draft));
+        } else {
+          const existing = loadJournalDraft(num);
+          if (existing && existing.mode === 'edit' && existing.journalId === draft.journalId) {
+            localStorage.removeItem(getJournalDraftKey(num));
+          }
+        }
+        return;
+      }
+
+      if (hasMeaningfulDraftContent(draft)) {
         localStorage.setItem(getJournalDraftKey(num), JSON.stringify(draft));
       } else {
         localStorage.removeItem(getJournalDraftKey(num));
@@ -591,6 +706,16 @@ const OUTFIT_STYLES = [
     ].includes(active.id);
   }
 
+  function isJournalFormProtected(num) {
+    const targetNum = num !== undefined ? num : appState.student.number;
+    const draft = loadJournalDraft(targetNum);
+    return Boolean(
+      isJournalFormFocused() ||
+      hasActiveJournalInput() ||
+      hasMeaningfulDraftContent(draft)
+    );
+  }
+
   function generateJournalId(studentNum, dateStr, existingList) {
     const dt = (dateStr || getTodayISO()).replace(/[^0-9-]/g, '') || getTodayISO();
     const list = Array.isArray(existingList) ? existingList : [];
@@ -602,27 +727,151 @@ const OUTFIT_STYLES = [
   }
 
   function normalizeJournalsList(rawJournals, rawJournalMap, studentNum) {
-    const list = [];
-    const seenIds = new Set();
+    const byId = new Map();
+    const order = [];
+    const contentToId = new Map();
+
+    const makeContentSig = (item) => [
+      (item.date || '').trim(),
+      (item.chapter || '').trim(),
+      (item.pages || '').trim(),
+      (item.quote || '').trim(),
+      (item.personality || '').trim(),
+      (item.scene || '').trim()
+    ].join('||');
+
+    const isNewerOrRicher = (candidate, existing) => {
+      const cTs = Number(candidate.updatedAt) || 0;
+      const eTs = Number(existing.updatedAt) || 0;
+      if (cTs !== eTs) return cTs > eTs;
+      const cLen = ((candidate.quote || '') + (candidate.personality || '') + (candidate.scene || '')).length;
+      const eLen = ((existing.quote || '') + (existing.personality || '') + (existing.scene || '')).length;
+      return cLen > eLen;
+    };
+
     const pushItem = (item) => {
       if (!item || typeof item !== 'object') return;
       const copy = Object.assign({}, item);
+      const sig = makeContentSig(copy);
       if (!copy.id) {
-        copy.id = generateJournalId(studentNum, copy.date, list);
+        if (sig && contentToId.has(sig)) {
+          copy.id = contentToId.get(sig);
+        } else {
+          copy.id = generateJournalId(studentNum, copy.date, Array.from(byId.values()));
+        }
       }
-      if (seenIds.has(copy.id)) return;
-      seenIds.add(copy.id);
-      list.push(copy);
+      if (sig && !contentToId.has(sig)) {
+        contentToId.set(sig, copy.id);
+      }
+      if (byId.has(copy.id)) {
+        const prev = byId.get(copy.id);
+        if (isNewerOrRicher(copy, prev)) {
+          byId.set(copy.id, Object.assign({}, prev, copy));
+        }
+        return;
+      }
+      byId.set(copy.id, copy);
+      order.push(copy.id);
     };
+
     if (Array.isArray(rawJournals)) {
       rawJournals.forEach(pushItem);
     } else if (rawJournals && typeof rawJournals === 'object') {
       Object.keys(rawJournals).sort((a, b) => Number(a) - Number(b)).forEach((k) => pushItem(rawJournals[k]));
     }
     if (rawJournalMap && typeof rawJournalMap === 'object') {
-      Object.values(rawJournalMap).forEach(pushItem);
+      Object.keys(rawJournalMap).sort().forEach((k) => pushItem(rawJournalMap[k]));
     }
-    return list;
+    return order.map((id) => byId.get(id)).filter(Boolean);
+  }
+
+  function pickLatestISODate(a, b) {
+    const validA = (typeof a === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(a.trim())) ? a.trim() : '';
+    const validB = (typeof b === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.trim())) ? b.trim() : '';
+    if (!validA) return validB;
+    if (!validB) return validA;
+    return validA >= validB ? validA : validB;
+  }
+
+  function mergeStudentData(localSt, remoteRaw, num) {
+    const n = Math.max(1, Number(num) || 1);
+    const localHydrated = localSt ? hydrateLoadedStudent(n, localSt) : createDefaultStudent(n);
+    if (!remoteRaw || typeof remoteRaw !== 'object') return localHydrated;
+
+    const remoteHydrated = hydrateLoadedStudent(n, remoteRaw);
+    const numKey = 'num_' + n;
+    const pending = (appState.pendingStudentPatches && appState.pendingStudentPatches[numKey]) || {};
+    const hasPendingKey = (k) => Object.prototype.hasOwnProperty.call(pending, k);
+
+    const merged = Object.assign(createDefaultStudent(n), remoteHydrated);
+    merged.number = n;
+    merged.studentId = 'st_num_' + n;
+
+    // 1. 독서노트 안전 병합 (원격 + 로컬 누락 없이 ID 기준 병합)
+    merged.journals = normalizeJournalsList(
+      [...remoteHydrated.journals, ...localHydrated.journals],
+      remoteRaw.journalMap,
+      n
+    );
+
+    // 2. 통과한 시험 합집합 병합 (높은 점수/기록 보존)
+    const mergedExams = Object.assign({}, localHydrated.passedExams || {});
+    Object.keys(remoteHydrated.passedExams || {}).forEach((k) => {
+      const rRec = remoteHydrated.passedExams[k];
+      const lRec = mergedExams[k];
+      if (!lRec || (Number(rRec && rRec.score) || 0) >= (Number(lRec && lRec.score) || 0)) {
+        mergedExams[k] = rRec;
+      }
+    });
+    merged.passedExams = mergedExams;
+
+    // 3. 해금 꾸미기 합집합 병합
+    merged.unlockedCosmetics = Object.assign(
+      {},
+      localHydrated.unlockedCosmetics || {},
+      remoteHydrated.unlockedCosmetics || {}
+    );
+
+    // 4. 갈레온: 오프라인 대기 패치가 있으면 로컬 우선, 없으면 원격 유효값 우선(로컬 기본값 덮어쓰기 방지)
+    if (hasPendingKey('galleons')) {
+      merged.galleons = Math.max(0, Number(localHydrated.galleons) || 0);
+    } else if (remoteRaw.galleons !== undefined && remoteRaw.galleons !== null && !Number.isNaN(Number(remoteRaw.galleons))) {
+      merged.galleons = Math.max(0, Number(remoteRaw.galleons));
+    } else {
+      merged.galleons = Math.max(0, Number(localHydrated.galleons) || 0);
+    }
+
+    // 5. 이름 / 캐릭터: 대기 패치 우선, 원격에 실제 설정값이 있으면 원격 우선
+    if (hasPendingKey('name')) {
+      merged.name = localHydrated.name;
+    } else if ((!remoteRaw.name || remoteRaw.name === '신입생') && localHydrated.name && localHydrated.name !== '신입생') {
+      merged.name = localHydrated.name;
+    }
+
+    if (hasPendingKey('char')) {
+      merged.char = Object.assign(createDefaultStudent(n).char, localHydrated.char || {});
+    } else {
+      merged.char = Object.assign(createDefaultStudent(n).char, localHydrated.char || {}, remoteHydrated.char || {});
+    }
+
+    // 6. 연속 독서 스트릭 보존 (최대 기록 유지)
+    const computedStreak = getStudentReadingStreak(merged);
+    merged.readingStreak = {
+      current: computedStreak.current,
+      max: Math.max(
+        computedStreak.max,
+        Number(localHydrated.readingStreak && localHydrated.readingStreak.max) || 0,
+        Number(remoteHydrated.readingStreak && remoteHydrated.readingStreak.max) || 0
+      )
+    };
+
+    // 7. 영수증 최근 제출 날짜(최신 날짜 유지) & 오늘 기준 비밀의 방 개방 여부
+    merged.receiptSubmittedAt = pickLatestISODate(localHydrated.receiptSubmittedAt, remoteHydrated.receiptSubmittedAt);
+    merged.secretRoomUnlocked = hasSubmittedReceiptToday(merged);
+    merged.updatedAt = Math.max(Number(localHydrated.updatedAt) || 0, Number(remoteRaw.updatedAt) || 0);
+
+    reconcileCosmeticUnlocks(merged);
+    return merged;
   }
 
   function parseISODateUTC(isoStr) {
@@ -630,15 +879,6 @@ const OUTFIT_STYLES = [
     const m = isoStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (!m) return null;
     return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  }
-
- function isSchoolDayGap(prevMs, curMs) {
-    const diffDays = Math.round((curMs - prevMs) / 86400000);
-    if (diffDays === 1) return true;
-    const prevDay = new Date(prevMs).getUTCDay(); // 5 = 금요일, 6 = 토요일
-    if (prevDay === 5 && diffDays <= 3) return true; // 금요일 → 월요일(3일 차이) 연속 인정
-    if (prevDay === 6 && diffDays <= 2) return true; // 토요일 → 월요일(2일 차이) 연속 인정
-    return false;
   }
 
   function getStudentReadingStreak(st) {
@@ -659,7 +899,8 @@ const OUTFIT_STYLES = [
     for (let i = 1; i < dates.length; i++) {
       const prevMs = parseISODateUTC(dates[i - 1]);
       const curMs = parseISODateUTC(dates[i]);
-      if (isSchoolDayGap(prevMs, curMs)) {
+      const diffDays = Math.round((curMs - prevMs) / 86400000);
+      if (diffDays === 1) {
         run += 1;
         if (run > maxRun) maxRun = run;
       } else {
@@ -668,9 +909,8 @@ const OUTFIT_STYLES = [
     }
     const todayMs = parseISODateUTC(getTodayISO());
     const lastMs = parseISODateUTC(dates[dates.length - 1]);
-    const isStillActive = (todayMs !== null && lastMs !== null) &&
-      (todayMs === lastMs || isSchoolDayGap(lastMs, todayMs));
-    const currentRun = isStillActive ? run : 0;
+    const gapFromToday = (todayMs !== null && lastMs !== null) ? Math.round((todayMs - lastMs) / 86400000) : 99;
+    const currentRun = gapFromToday <= 1 ? run : 0;
     return {
       current: currentRun,
       max: Math.max(prevMax, maxRun)
@@ -762,16 +1002,32 @@ const OUTFIT_STYLES = [
     return st;
   }
 
-  function safeLoadLocal() {
+  function loadAllLocalStudentSlots() {
     try {
-      const rawSt = localStorage.getItem(STORAGE_KEY_STATE);
-      if (rawSt) {
-        const parsed = JSON.parse(rawSt);
-        appState.student = hydrateLoadedStudent(parsed.number || 1, parsed);
-      }
+      const prefix = STORAGE_KEY_STATE + '_num_';
+      Object.keys(localStorage).forEach((k) => {
+        if (!k.startsWith(prefix)) return;
+        const numPart = Number(k.slice(prefix.length));
+        if (!numPart || Number.isNaN(numPart)) return;
+        try {
+          const parsed = JSON.parse(localStorage.getItem(k));
+          if (parsed && typeof parsed === 'object') {
+            const numKey = 'num_' + numPart;
+            if (!appState.allStudents[numKey]) {
+              appState.allStudents[numKey] = hydrateLoadedStudent(numPart, parsed);
+            }
+          }
+        } catch (e) {
+          // ignore corrupted slot
+        }
+      });
     } catch (err) {
-      console.warn('로컬 학생 데이터 불러오기 오류:', err);
+      // ignore
     }
+  }
+
+  function safeLoadLocal() {
+    appState.pendingStudentPatches = loadPendingPatchesLocal();
 
     try {
       const rawSh = localStorage.getItem(STORAGE_KEY_SHARED);
@@ -794,25 +1050,151 @@ const OUTFIT_STYLES = [
     } catch (err) {
       console.warn('로컬 공동 데이터 불러오기 오류:', err);
     }
+
+    try {
+      const rawSt = localStorage.getItem(STORAGE_KEY_STATE);
+      if (rawSt) {
+        const parsed = JSON.parse(rawSt);
+        appState.student = hydrateLoadedStudent(parsed.number || 1, parsed);
+        appState.allStudents['num_' + appState.student.number] = appState.student;
+      }
+    } catch (err) {
+      console.warn('로컬 학생 데이터 불러오기 오류:', err);
+    }
+
+    loadAllLocalStudentSlots();
   }
 
   function safeSaveStudentLocal() {
     try {
-      const json = JSON.stringify(appState.student);
+      const st = appState.student;
+      const json = JSON.stringify(st);
       localStorage.setItem(STORAGE_KEY_STATE, json);
-      localStorage.setItem(getStudentSlotKey(appState.student.number), json);
+      localStorage.setItem(getStudentSlotKey(st.number), json);
+      appState.allStudents['num_' + st.number] = st;
     } catch (err) {
       console.warn('로컬 학생 저장 실패:', err);
     }
   }
 
+  function preserveCurrentJournalSelectionAfterMerge() {
+    const st = appState.student;
+    if (appState.currentJournalId && Array.isArray(st.journals)) {
+      const foundIdx = st.journals.findIndex((j) => j && j.id === appState.currentJournalId);
+      if (foundIdx >= 0) {
+        appState.currentJournalIndex = foundIdx;
+        return;
+      }
+    }
+    if (appState.currentJournalIndex >= st.journals.length) {
+      appState.currentJournalIndex = st.journals.length - 1;
+      appState.currentJournalId = (appState.currentJournalIndex >= 0 && st.journals[appState.currentJournalIndex])
+        ? (st.journals[appState.currentJournalIndex].id || '')
+        : '';
+    }
+  }
+
+  function applyRemoteStudentSnapshot(n, remote) {
+    if (Number(appState.student.number) !== Number(n)) return;
+    if (!remote || typeof remote !== 'object') return;
+    const prevJournalCount = (appState.student.journals || []).length;
+    const merged = mergeStudentData(appState.student, remote, n);
+    appState.student = merged;
+    appState.allStudents['num_' + n] = merged;
+    preserveCurrentJournalSelectionAfterMerge();
+    applyRosterHouseLock();
+    reconcileCosmeticUnlocks(appState.student);
+    safeSaveStudentLocal();
+    // 로컬에만 있던 일지가 원격에 누락된 경우 부분 경로로 안전 보강 (전체 덮어쓰기 금지)
+    if (appState.firebaseReady && appState.firebaseConnected && appState.dbRef && merged.journals.length > 0) {
+      const remoteNorm = normalizeJournalsList(remote.journals, remote.journalMap, n);
+      const remoteIds = new Set(remoteNorm.map((j) => j && j.id).filter(Boolean));
+      const missingPatch = {};
+      merged.journals.forEach((j, idx) => {
+        if (j && j.id && !remoteIds.has(j.id)) {
+          missingPatch['journals/' + idx] = j;
+          missingPatch['journalMap/' + j.id] = j;
+        }
+      });
+      if (Object.keys(missingPatch).length > 0) {
+        missingPatch.number = n;
+        missingPatch.studentId = 'st_num_' + n;
+        missingPatch.readingStreak = merged.readingStreak;
+        missingPatch.unlockedCosmetics = merged.unlockedCosmetics;
+        appState.dbRef.child('students/num_' + n).update(missingPatch).catch(() => {});
+      }
+    }
+    if (prevJournalCount !== merged.journals.length || appState.currentScreen !== 'records') {
+      refreshAllViewsAfterSync({ preserveForm: true });
+    } else {
+      refreshAllViewsAfterSync({ preserveForm: true });
+    }
+  }
+
+  function detachStudentRealtimeListener() {
+    try {
+      if (appState.studentListenerRef && appState.studentListenerCb) {
+        appState.studentListenerRef.off('value', appState.studentListenerCb);
+      }
+    } catch (err) {
+      // ignore
+    }
+    appState.studentListenerRef = null;
+    appState.studentListenerCb = null;
+    appState.studentListenerNum = null;
+  }
+
+  function attachStudentRealtimeListener(num) {
+    const n = Math.max(1, Number(num) || 1);
+    if (!appState.firebaseReady || !appState.dbRef) return;
+    if (appState.studentListenerNum === n && appState.studentListenerRef) return;
+    detachStudentRealtimeListener();
+
+    const ref = appState.dbRef.child('students/num_' + n);
+    const cb = (snap) => {
+      try {
+        const remote = snap.val();
+        if (remote && typeof remote === 'object') {
+          applyRemoteStudentSnapshot(n, remote);
+        }
+      } catch (err) {
+        console.warn('학생 실시간 수신 처리 오류:', err);
+      }
+    };
+    appState.studentListenerNum = n;
+    appState.studentListenerRef = ref;
+    appState.studentListenerCb = cb;
+    ref.on('value', cb);
+  }
+
+  function mergeCurrentStudentFromFirebase(num) {
+    const n = Math.max(1, Number(num !== undefined ? num : appState.student.number) || 1);
+    if (!appState.firebaseReady || !appState.dbRef) return Promise.resolve();
+    return appState.dbRef.child('students/num_' + n).once('value').then((snap) => {
+      const remote = snap.val();
+      if (remote && typeof remote === 'object') {
+        applyRemoteStudentSnapshot(n, remote);
+      } else if (Number(appState.student.number) === n) {
+        // 원격에 아직 해당 번호 기록이 전혀 없는 경우에만 로컬 초기/보유 데이터를 부분 경로로 안전 등록
+        const patch = buildSafeStudentUpdatePatch(appState.student);
+        appState.dbRef.child('students/num_' + n).update(patch).catch(() => {});
+      }
+    }).catch(() => {});
+  }
+
   function switchStudentNumber(newNum) {
     const n = Math.max(1, Number(newNum) || 1);
+    // 전환 전 현재 학생의 작성 중 초안과 상태를 안전 저장
+    if (appState.currentScreen === 'records' || hasActiveJournalInput()) {
+      saveJournalDraft();
+    }
     safeSaveStudentLocal();
     try {
       const slotRaw = localStorage.getItem(getStudentSlotKey(n));
       if (slotRaw) {
         appState.student = hydrateLoadedStudent(n, JSON.parse(slotRaw));
+      } else if (appState.allStudents['num_' + n]) {
+        appState.student = hydrateLoadedStudent(n, appState.allStudents['num_' + n]);
       } else {
         appState.student = createDefaultStudent(n);
       }
@@ -820,28 +1202,17 @@ const OUTFIT_STYLES = [
       appState.student = createDefaultStudent(n);
     }
     appState.currentJournalIndex = -1;
+    appState.currentJournalId = '';
     applyRosterHouseLock();
     reconcileCosmeticUnlocks(appState.student);
     safeSaveStudentLocal();
     loadJournalIntoForm(-1, { forceDraftReload: true });
 
-    // Firebase에서 해당 출석 번호 학생 정보도 비동기 조회 (작성 중인 폼/초안 무손실 보호)
+    // Firebase에서 해당 출석 번호 학생 정보 병합(once) 및 실시간 구독(on) 전환
     try {
       if (appState.firebaseReady && appState.dbRef) {
-        appState.dbRef.child('students/num_' + n).once('value').then((snap) => {
-          const remote = snap.val();
-          if (remote && Number(remote.number) === n) {
-            const localJournals = appState.student.journals || [];
-            const merged = hydrateLoadedStudent(n, remote);
-            // 로컬에 아직 원격 반영 전인 일지가 있다면 ID 기준으로 안전 병합
-            merged.journals = normalizeJournalsList([...merged.journals, ...localJournals], null, n);
-            appState.student = merged;
-            applyRosterHouseLock();
-            reconcileCosmeticUnlocks(appState.student);
-            safeSaveStudentLocal();
-            refreshAllViewsAfterSync();
-          }
-        }).catch(() => {});
+        attachStudentRealtimeListener(n);
+        mergeCurrentStudentFromFirebase(n);
       }
     } catch (err) {
       // ignore
@@ -858,36 +1229,103 @@ const OUTFIT_STYLES = [
 
   function updateSyncBadge(isOnline) {
     const dot = document.getElementById('sync-status-dot');
-    if (!dot) return;
-    if (isOnline) {
-      dot.textContent = '실시간 연결됨';
-      dot.classList.remove('offline');
-      dot.classList.add('online');
-    } else {
-      dot.textContent = '기기 저장 중';
-      dot.classList.remove('online');
-      dot.classList.add('offline');
+    if (dot) {
+      if (isOnline) {
+        dot.textContent = '실시간 연결됨';
+        dot.classList.remove('offline');
+        dot.classList.add('online');
+      } else {
+        dot.textContent = '기기 저장 중';
+        dot.classList.remove('online');
+        dot.classList.add('offline');
+      }
+    }
+    const teacherPill = document.getElementById('teacher-live-sync-pill');
+    if (teacherPill) {
+      teacherPill.classList.toggle('offline', !isOnline);
+      if (isOnline) {
+        teacherPill.textContent = appState.lastLiveSyncAt
+          ? `실시간 연동 중 · ${appState.lastLiveSyncAt}`
+          : '실시간 연동 중';
+      } else {
+        teacherPill.textContent = '오프라인 · 기기 저장 중';
+      }
     }
   }
 
-  function syncStudentToFirebase() {
+  function buildSafeStudentUpdatePatch(st) {
+    const patch = {
+      studentId: st.studentId,
+      number: st.number,
+      name: st.name,
+      house: st.house,
+      galleons: Math.max(0, Number(st.galleons) || 0),
+      secretRoomUnlocked: Boolean(hasSubmittedReceiptToday(st)),
+      receiptSubmittedAt: st.receiptSubmittedAt || '',
+      char: st.char,
+      readingStreak: st.readingStreak || { current: 0, max: 0 },
+      updatedAt: Date.now()
+    };
+    (st.journals || []).forEach((j, idx) => {
+      if (!j) return;
+      patch['journals/' + idx] = j;
+      if (j.id) patch['journalMap/' + j.id] = j;
+    });
+    Object.keys(st.passedExams || {}).forEach((examId) => {
+      patch['passedExams/' + examId] = st.passedExams[examId];
+    });
+    Object.keys(st.unlockedCosmetics || {}).forEach((cosId) => {
+      patch['unlockedCosmetics/' + cosId] = st.unlockedCosmetics[cosId];
+    });
+    return patch;
+  }
+
+  function syncStudentToFirebase(options) {
+    const opts = options || {};
+    appState.student.updatedAt = Date.now();
     safeSaveStudentLocal();
     try {
-      if (!appState.firebaseReady || !appState.dbRef) return;
       const numKey = 'num_' + (Number(appState.student.number) || 1);
-      appState.dbRef.child('students/' + numKey).set(appState.student).catch(() => {});
+      if (opts.forceReplace) {
+        // 명시적 학생 초기화 버튼에서만 전체 노드 교체 허용
+        if (appState.pendingStudentPatches && appState.pendingStudentPatches[numKey]) {
+          delete appState.pendingStudentPatches[numKey];
+          savePendingPatchesLocal();
+        }
+        if (appState.firebaseReady && appState.dbRef) {
+          appState.dbRef.child('students/' + numKey).set(appState.student).catch(() => {});
+        }
+        return;
+      }
+      const patch = buildSafeStudentUpdatePatch(appState.student);
+      syncStudentPathsToFirebase(patch);
     } catch (err) {
       console.warn('Firebase 학생 동기화 생략:', err);
     }
   }
 
   function syncStudentPathsToFirebase(patchObj) {
+    appState.student.updatedAt = Date.now();
     safeSaveStudentLocal();
     try {
-      if (!appState.firebaseReady || !appState.dbRef) return;
       if (!patchObj || typeof patchObj !== 'object') return;
       const numKey = 'num_' + (Number(appState.student.number) || 1);
-      appState.dbRef.child('students/' + numKey).update(patchObj).catch(() => {});
+      const enriched = Object.assign({
+        number: appState.student.number,
+        studentId: appState.student.studentId,
+        updatedAt: appState.student.updatedAt
+      }, patchObj);
+
+      if (!appState.firebaseReady || !appState.dbRef) {
+        queuePendingStudentPatch(numKey, enriched);
+        return;
+      }
+      if (!appState.firebaseConnected) {
+        queuePendingStudentPatch(numKey, enriched);
+      }
+      appState.dbRef.child('students/' + numKey).update(enriched).catch(() => {
+        queuePendingStudentPatch(numKey, enriched);
+      });
     } catch (err) {
       console.warn('Firebase 학생 부분 동기화 생략:', err);
     }
@@ -927,6 +1365,74 @@ const OUTFIT_STYLES = [
     }
   }
 
+  function applySharedSnapshot(val) {
+    if (!val || typeof val !== 'object') return;
+    const def = createDefaultShared();
+    if (val.classSize) appState.shared.classSize = Number(val.classSize) || 25;
+    appState.shared.roster = val.roster || {};
+    if (val.studentUnlocks) appState.shared.studentUnlocks = val.studentUnlocks;
+    appState.shared.submittedReceipts = val.submittedReceipts || {};
+    appState.shared.receiptHistory = val.receiptHistory || {};
+    if (Array.isArray(val.teacherUpgrades)) appState.shared.teacherUpgrades = val.teacherUpgrades;
+    if (val.partyRooms && typeof val.partyRooms === 'object') {
+      const normRooms = Object.assign({}, def.partyRooms);
+      Object.keys(val.partyRooms).forEach((z) => {
+        const rv = val.partyRooms[z];
+        normRooms[z] = Array.isArray(rv) ? rv : (rv && typeof rv === 'object' ? Object.values(rv) : []);
+      });
+      appState.shared.partyRooms = normRooms;
+    }
+    if (val.partyChats && typeof val.partyChats === 'object') {
+      const normChats = Object.assign({}, def.partyChats);
+      Object.keys(val.partyChats).forEach((z) => {
+        const cv = val.partyChats[z];
+        normChats[z] = Array.isArray(cv) ? cv : (cv && typeof cv === 'object' ? Object.values(cv) : []);
+      });
+      appState.shared.partyChats = normChats;
+    }
+    if (val.partyVisitors) appState.shared.partyVisitors = val.partyVisitors;
+    if (val.stages) {
+      Object.keys(def.stages).forEach((h) => {
+        if (val.stages[h]) {
+          appState.shared.stages[h] = {
+            cast: Array.isArray(val.stages[h].cast) ? val.stages[h].cast : def.stages[h].cast,
+            parts: Object.assign(def.stages[h].parts, val.stages[h].parts || {})
+          };
+        }
+      });
+    }
+    appState.lastLiveSyncAt = getNowTimeLabel();
+    safeSaveSharedLocal();
+    applyRosterHouseLock();
+    refreshAllViewsAfterSync({ preserveForm: true });
+  }
+
+  function applyAllStudentsSnapshot(val) {
+    const nextMap = {};
+    if (val && typeof val === 'object') {
+      Object.keys(val).forEach((key) => {
+        const raw = val[key];
+        if (!raw || typeof raw !== 'object') return;
+        const m = key.match(/^num_(\d+)$/);
+        const num = Number(raw.number) || (m ? Number(m[1]) : 0);
+        if (!num) return;
+        nextMap['num_' + num] = hydrateLoadedStudent(num, raw);
+      });
+    }
+    // 로컬 슬롯에만 있는 학생 정보도 누락 없이 보존
+    Object.keys(appState.allStudents || {}).forEach((k) => {
+      if (!nextMap[k] && appState.allStudents[k]) {
+        nextMap[k] = appState.allStudents[k];
+      }
+    });
+    appState.allStudents = nextMap;
+    appState.lastLiveSyncAt = getNowTimeLabel();
+    updateSyncBadge(appState.firebaseConnected);
+    if (appState.teacherUnlocked && isTeacherModalOpen()) {
+      renderTeacherReceiptsLiveSection();
+    }
+  }
+
   function initFirebaseSafely() {
     try {
       if (typeof firebase === 'undefined' || !firebase.initializeApp) {
@@ -937,47 +1443,93 @@ const OUTFIT_STYLES = [
         firebase.initializeApp(SHARED_FIREBASE_CONFIG);
       }
       const db = firebase.database();
+      appState.dbRoot = db;
       appState.dbRef = db.ref('hogwarts_play_2026');
       appState.firebaseReady = true;
-      updateSyncBadge(true);
 
-      // 실시간 공동 공간 수신
+      // 1) Firebase 실제 연결 상태 모니터링 및 재연결 시 자동 병합 복구
+      db.ref('.info/connected').on('value', (connSnap) => {
+        const isConn = Boolean(connSnap.val());
+        appState.firebaseConnected = isConn;
+        updateSyncBadge(isConn);
+        if (isConn) {
+          flushPendingStudentPatches();
+          // 재연결/초기 연결 시 최신 공동/학생 상태를 once('value')로 안전 병합
+          appState.dbRef.child('shared').once('value').then((s) => {
+            if (s.val()) applySharedSnapshot(s.val());
+          }).catch(() => {});
+          mergeCurrentStudentFromFirebase(appState.student.number);
+          attachStudentRealtimeListener(appState.student.number);
+          appState.dbRef.child('students').once('value').then((s) => {
+            if (s.val()) applyAllStudentsSnapshot(s.val());
+          }).catch(() => {});
+        }
+      });
+
+      // 2) 실시간 공동 공간 전체 수신
       appState.dbRef.child('shared').on('value', (snap) => {
         try {
           const val = snap.val();
           if (!val) return;
-          const def = createDefaultShared();
-          if (val.classSize) appState.shared.classSize = Number(val.classSize) || 25;
-          appState.shared.roster = val.roster || {};
-          if (val.studentUnlocks) appState.shared.studentUnlocks = val.studentUnlocks;
-          appState.shared.submittedReceipts = val.submittedReceipts || {};
-          appState.shared.receiptHistory = val.receiptHistory || {};
-          if (Array.isArray(val.teacherUpgrades)) appState.shared.teacherUpgrades = val.teacherUpgrades;
-          if (val.partyRooms) appState.shared.partyRooms = Object.assign(def.partyRooms, val.partyRooms);
-          if (val.partyChats) appState.shared.partyChats = Object.assign(def.partyChats, val.partyChats);
-          if (val.partyVisitors) appState.shared.partyVisitors = val.partyVisitors;
-          if (val.stages) {
-            Object.keys(def.stages).forEach((h) => {
-              if (val.stages[h]) {
-                appState.shared.stages[h] = {
-                  cast: Array.isArray(val.stages[h].cast) ? val.stages[h].cast : def.stages[h].cast,
-                  parts: Object.assign(def.stages[h].parts, val.stages[h].parts || {})
-                };
-              }
-            });
-          }
-          safeSaveSharedLocal();
-          applyRosterHouseLock();
-          refreshAllViewsAfterSync();
+          applySharedSnapshot(val);
         } catch (innerErr) {
           console.warn('실시간 수신 처리 오류:', innerErr);
         }
       }, () => {
+        appState.firebaseConnected = false;
         updateSyncBadge(false);
       });
+
+      // 3) 영수증 최신 제출 & 날짜별 누적 이력 개별 실시간 구독 (교사 모드·학생 상태 즉시 반영)
+      appState.dbRef.child('shared/submittedReceipts').on('value', (snap) => {
+        try {
+          appState.shared.submittedReceipts = snap.val() || {};
+          appState.lastLiveSyncAt = getNowTimeLabel();
+          safeSaveSharedLocal();
+          applyRosterHouseLock();
+          if (appState.currentScreen === 'records') updateRecordsUI({ preserveForm: true });
+          if (appState.currentScreen === 'hub') updateHubUI();
+          if (appState.teacherUnlocked && isTeacherModalOpen()) {
+            renderTeacherReceiptsLiveSection();
+          }
+          updateSyncBadge(appState.firebaseConnected);
+        } catch (err) {
+          console.warn('영수증 실시간 수신 오류:', err);
+        }
+      });
+
+      appState.dbRef.child('shared/receiptHistory').on('value', (snap) => {
+        try {
+          appState.shared.receiptHistory = snap.val() || {};
+          appState.lastLiveSyncAt = getNowTimeLabel();
+          safeSaveSharedLocal();
+          applyRosterHouseLock();
+          if (appState.currentScreen === 'records') updateRecordsUI({ preserveForm: true });
+          if (appState.currentScreen === 'hub') updateHubUI();
+          if (appState.teacherUnlocked && isTeacherModalOpen()) {
+            renderTeacherReceiptsLiveSection();
+          }
+          updateSyncBadge(appState.firebaseConnected);
+        } catch (err) {
+          console.warn('영수증 이력 실시간 수신 오류:', err);
+        }
+      });
+
+      // 4) 전체 학생(students) 경로 실시간 구독 -> 학생이 독서 일지를 완료/수정 즉시 교사 모드 갱신
+      appState.dbRef.child('students').on('value', (snap) => {
+        try {
+          applyAllStudentsSnapshot(snap.val() || {});
+        } catch (err) {
+          console.warn('전체 학생 실시간 수신 오류:', err);
+        }
+      });
+
+      // 5) 현재 선택 학생 실시간 구독
+      attachStudentRealtimeListener(appState.student.number);
     } catch (err) {
       console.warn('Firebase 초기화 실패(오프라인 모드로 전환):', err);
       appState.firebaseReady = false;
+      appState.firebaseConnected = false;
       updateSyncBadge(false);
     }
   }
@@ -991,11 +1543,8 @@ const OUTFIT_STYLES = [
       if (assigned && HOUSES[assigned]) {
         appState.student.house = assigned;
       }
-      // 이미 제출 기록이 있으면 비밀의 방 잠금 해제 상태 유지 (num_{번호} 및 기존 키 호환)
-      const subs = appState.shared.submittedReceipts || {};
-      if (subs['num_' + numKey] || subs[numKey]) {
-        appState.student.secretRoomUnlocked = true;
-      }
+      // 비밀의 방 입장 조건은 오늘 날짜(YYYY-MM-DD) 기준 하루 1회 영수증 제출 여부로 일관되게 판정
+      appState.student.secretRoomUnlocked = hasSubmittedReceiptToday(appState.student);
     } catch (err) {
       console.warn('출석부 기숙사 적용 오류:', err);
     }
@@ -1726,8 +2275,8 @@ const OUTFIT_STYLES = [
     ctx.fillRect(w / 2 - 6, 48, 12, 10);
     ctx.fillRect(w - 40, 88, 6, 10);
 
-    // 비밀의 방 잠금 시 자물쇠 오버레이
-    if (type === 'party' && !appState.student.secretRoomUnlocked) {
+    // 비밀의 방 잠금 시 자물쇠 오버레이 (오늘 날짜 기준 영수증 제출 여부로 판정)
+    if (type === 'party' && !isSecretRoomUnlockedToday()) {
       ctx.fillStyle = 'rgba(15, 10, 8, 0.55)';
       ctx.fillRect(28, 26, w - 56, h - 30);
       ctx.fillStyle = '#B8B8C8';
@@ -2617,14 +3166,18 @@ const OUTFIT_STYLES = [
 
     const passedCount = Object.keys(st.passedExams || {}).length;
     const nextExamNum = Math.min(8, passedCount + 1);
+    const today = getTodayISO();
 
-    if (recBadge) recBadge.textContent = `일지 ${st.journals.length}편 작성됨`;
+    if (recBadge) recBadge.textContent = `누적 일지 ${st.journals.length}편 작성됨`;
     if (exBadge) exBadge.textContent = passedCount >= 8 ? '8단계 모두 통과!' : `제${nextExamNum}시험 도전 가능`;
 
-    const unlocked = Boolean(st.secretRoomUnlocked);
+    const unlocked = isSecretRoomUnlockedToday(st);
+    st.secretRoomUnlocked = unlocked;
     if (partyDoor) partyDoor.classList.toggle('door-locked', !unlocked);
     if (partyBadge) {
-      partyBadge.textContent = unlocked ? '입장 가능 · 클릭하세요!' : '잠김 · 영수증 제출 필요';
+      partyBadge.textContent = unlocked
+        ? `오늘(${today}) 개방됨 · 입장 가능!`
+        : `오늘(${today}) 잠김 · 영수증 제출 필요`;
       partyBadge.classList.toggle('locked', !unlocked);
     }
   }
@@ -2664,23 +3217,33 @@ const OUTFIT_STYLES = [
     return found.text.replace('{name}', nm);
   }
 
-  function hasSubmittedReceiptToday() {
-    const st = appState.student;
+  function hasSubmittedReceiptToday(targetStudent) {
+    const st = targetStudent || appState.student;
+    if (!st) return false;
     const today = getTodayISO();
+    const num = Number(st.number) || 1;
     if (st.receiptSubmittedAt === today) return true;
-    const subs = appState.shared.submittedReceipts || {};
-    const sharedSub = subs['num_' + st.number] || subs[String(st.number)];
-    return Boolean(sharedSub && sharedSub.submittedAt === today);
+    const subs = (appState.shared && appState.shared.submittedReceipts) || {};
+    const sharedSub = subs['num_' + num] || subs[String(num)];
+    if (sharedSub && sharedSub.submittedAt === today) return true;
+    const hist = (appState.shared && appState.shared.receiptHistory) || {};
+    const histToday = hist[`${num}_${today}`] || hist[`num_${num}_${today}`];
+    return Boolean(histToday);
+  }
+
+  function isSecretRoomUnlockedToday(targetStudent) {
+    return hasSubmittedReceiptToday(targetStudent || appState.student);
   }
 
   function updateRecordsUI(options) {
     const opts = options || {};
     const st = appState.student;
+    const today = getTodayISO();
     const sel = document.getElementById('journal-history-select');
     if (sel) {
       const selFocused = document.activeElement === sel;
       const expectedSignature = st.journals.map((j) => `${j.id || ''}:${j.date}:${j.chapter}:${j.pages}`).join('|');
-      if (!selFocused || sel.dataset.sig !== expectedSignature) {
+      if (!selFocused && sel.dataset.sig !== expectedSignature) {
         sel.innerHTML = '<option value="-1">-- 새 독서 일지 작성하기 --</option>';
         st.journals.forEach((j, idx) => {
           const opt = document.createElement('option');
@@ -2690,37 +3253,47 @@ const OUTFIT_STYLES = [
         });
         sel.dataset.sig = expectedSignature;
       }
-      sel.value = String(appState.currentJournalIndex);
+      if (!selFocused) {
+        sel.value = String(appState.currentJournalIndex);
+      }
     }
 
     const partyBtn = document.getElementById('btn-go-party-from-records');
     const partyBtnText = document.getElementById('party-unlock-btn-text');
     const submitBtn = document.getElementById('btn-submit-receipt-teacher');
+    const submitLabelEl = document.getElementById('btn-submit-receipt-label');
     const submitStatusEl = document.getElementById('receipt-submit-status');
     const partyBtnIcon = partyBtn ? partyBtn.querySelector('.px-icon') : null;
-    const submittedToday = hasSubmittedReceiptToday();
+    const submittedToday = hasSubmittedReceiptToday(st);
+    st.secretRoomUnlocked = submittedToday;
 
     if (submitBtn) {
       submitBtn.disabled = submittedToday;
-      submitBtn.textContent = submittedToday
-        ? '오늘 영수증 제출 완료 (하루 1회 제한)'
-        : '선생님께 독서 영수증 제출';
+      const btnText = submittedToday
+        ? `오늘(${today}) 영수증 제출 완료 (하루 1회)`
+        : `선생님께 오늘(${today}) 독서 영수증 제출하기 (하루 1회)`;
+      if (submitLabelEl) {
+        submitLabelEl.textContent = btnText;
+      } else {
+        submitBtn.textContent = btnText;
+      }
     }
 
-    if (st.secretRoomUnlocked) {
-      if (partyBtnText) partyBtnText.textContent = '비밀의 방 입장하기';
+    if (submittedToday) {
+      if (partyBtnText) partyBtnText.textContent = `비밀의 방 입장하기 (오늘 ${today} 개방됨)`;
       if (partyBtn) partyBtn.disabled = false;
       if (partyBtnIcon) partyBtnIcon.innerHTML = SVG_ICONS.candle;
       if (submitStatusEl) {
-        submitStatusEl.textContent = submittedToday
-          ? `오늘(${getTodayISO()}) 제출 완료! 독서 영수증은 하루에 한 번만 제출할 수 있습니다.`
-          : `선생님 제출 기록 있음 (${st.receiptSubmittedAt || '제출됨'}) · 오늘 영수증도 1회 제출 가능합니다.`;
+        submitStatusEl.textContent = `오늘(${today}) 영수증 제출 완료! 오늘 하루 동안 비밀의 방에 자유롭게 입장할 수 있습니다. (누적 일지 ${st.journals.length}편 · ${st.galleons} 갈레온 보관 중)`;
       }
     } else {
-      if (partyBtnText) partyBtnText.textContent = '비밀의 방 (제출 후 열림)';
+      if (partyBtnText) partyBtnText.textContent = '비밀의 방 (오늘 제출 후 열림)';
       if (partyBtnIcon) partyBtnIcon.innerHTML = SVG_ICONS.lock;
       if (submitStatusEl) {
-        submitStatusEl.textContent = '아직 선생님께 제출되지 않았습니다. 하루 1회 제출 시 비밀의 방이 열립니다!';
+        const lastDate = st.receiptSubmittedAt && st.receiptSubmittedAt !== today ? st.receiptSubmittedAt : '';
+        submitStatusEl.textContent = lastDate
+          ? `오늘(${today}) 영수증을 아직 제출하지 않았습니다. 오늘 영수증을 제출하면 비밀의 방이 열립니다! (이전 제출: ${lastDate} · 누적 일지 ${st.journals.length}편 유지)`
+          : `오늘(${today}) 영수증을 아직 제출하지 않았습니다. 일지를 완료하고 제출하면 오늘 하루 비밀의 방이 열립니다!`;
       }
     }
 
@@ -2728,9 +3301,7 @@ const OUTFIT_STYLES = [
     const shouldPreserveForm = Boolean(
       opts.preserveForm && (
         appState.currentScreen === 'records' ||
-        isJournalFormFocused() ||
-        hasActiveJournalInput() ||
-        Boolean(loadJournalDraft(st.number))
+        isJournalFormProtected(st.number)
       )
     );
     if (!shouldPreserveForm && !opts.skipFormLoad) {
@@ -2752,17 +3323,40 @@ const OUTFIT_STYLES = [
     const qEl = document.getElementById('journal-quote');
     const pEl = document.getElementById('journal-personality');
     const sEl = document.getElementById('journal-scene');
+    const fbEl = document.getElementById('journal-save-feedback');
+
+    if (opts.preserveForm && isJournalFormProtected(st.number)) {
+      const target = (index >= 0 && st.journals[index]) ? st.journals[index] : st.journals[st.journals.length - 1];
+      renderReceiptCard(target || null, (index >= 0 && st.journals[index]) ? (index + 1) : (st.journals.length || 1));
+      return;
+    }
 
     if (index >= 0 && st.journals[index]) {
       const j = st.journals[index];
-      if (dateEl) dateEl.value = j.date || getTodayISO();
-      if (chEl) chEl.value = j.chapter || '';
-      if (pgEl) pgEl.value = j.pages || '';
-      if (qEl) qEl.value = j.quote || '';
-      if (pEl) pEl.value = j.personality || '';
-      if (sEl) sEl.value = j.scene || '';
+      appState.currentJournalId = j.id || '';
+      const draft = loadJournalDraft(st.number);
+      const useEditDraft = Boolean(
+        !opts.forceReset && draft && draft.mode === 'edit' && draft.journalId && draft.journalId === j.id
+      );
+      if (useEditDraft) {
+        if (dateEl) dateEl.value = draft.date || j.date || getTodayISO();
+        if (chEl) chEl.value = draft.chapter || '';
+        if (pgEl) pgEl.value = draft.pages || '';
+        if (qEl) qEl.value = draft.quote || '';
+        if (pEl) pEl.value = draft.personality || '';
+        if (sEl) sEl.value = draft.scene || '';
+        if (fbEl && !fbEl.textContent) fbEl.textContent = '수정 중이던 임시 초안을 복원했습니다.';
+      } else {
+        if (dateEl) dateEl.value = j.date || getTodayISO();
+        if (chEl) chEl.value = j.chapter || '';
+        if (pgEl) pgEl.value = j.pages || '';
+        if (qEl) qEl.value = j.quote || '';
+        if (pEl) pEl.value = j.personality || '';
+        if (sEl) sEl.value = j.scene || '';
+      }
       renderReceiptCard(j, index + 1);
     } else {
+      appState.currentJournalId = '';
       if (opts.forceReset) {
         // 오직 [+ 새 일지] 버튼을 명시적으로 눌렀을 때만 입력칸 초기화
         if (dateEl) dateEl.value = getTodayISO();
@@ -2771,16 +3365,17 @@ const OUTFIT_STYLES = [
         if (qEl) qEl.value = '';
         if (pEl) pEl.value = '';
         if (sEl) sEl.value = '';
-      } else if (opts.forceDraftReload || !hasActiveJournalInput()) {
+      } else if (opts.forceDraftReload || (!hasActiveJournalInput() && !isJournalFormFocused())) {
         // 작성 중인 값이 없을 때만 학생별 임시 초안(draft) 복원 (기존 입력 보호)
         const draft = loadJournalDraft(st.number);
-        if (draft) {
+        if (draft && hasMeaningfulDraftContent(draft) && draft.mode !== 'edit') {
           if (dateEl) dateEl.value = draft.date || getTodayISO();
           if (chEl) chEl.value = draft.chapter || '';
           if (pgEl) pgEl.value = draft.pages || '';
           if (qEl) qEl.value = draft.quote || '';
           if (pEl) pEl.value = draft.personality || '';
           if (sEl) sEl.value = draft.scene || '';
+          if (fbEl) fbEl.textContent = '작성 중이던 임시 초안을 복원했습니다.';
         } else if (opts.forceDraftReload) {
           if (dateEl) dateEl.value = getTodayISO();
           if (chEl) chEl.value = '';
@@ -3373,18 +3968,26 @@ const OUTFIT_STYLES = [
 
   function submitReceiptToTeacher() {
     const st = appState.student;
-    if (hasSubmittedReceiptToday()) {
-      showToast('독서 영수증은 하루에 한 번만 제출할 수 있습니다!');
-      updateRecordsUI();
+    if (hasSubmittedReceiptToday(st)) {
+      showToast('오늘 독서 영수증은 이미 제출했습니다! (날짜별 하루 1회)');
+      updateRecordsUI({ preserveForm: true });
       return;
     }
     if (!st.journals || st.journals.length === 0) {
       showToast('먼저 왼쪽에서 독서 일지를 작성해 완료한 뒤 제출해 주세요!');
       return;
     }
-    const idx = appState.currentJournalIndex >= 0 ? appState.currentJournalIndex : st.journals.length - 1;
-    const journal = st.journals[idx] || st.journals[st.journals.length - 1];
     const submittedAt = getTodayISO();
+    let journal = null;
+    if (appState.currentJournalIndex >= 0 && st.journals[appState.currentJournalIndex]) {
+      journal = st.journals[appState.currentJournalIndex];
+    } else {
+      // 새 일지 화면인 경우 오늘 작성한 최신 일지를 우선 선택, 없으면 가장 최근 일지 선택
+      const todayJournals = st.journals.filter((j) => j && j.date === submittedAt);
+      journal = todayJournals.length > 0
+        ? todayJournals[todayJournals.length - 1]
+        : st.journals[st.journals.length - 1];
+    }
     const poseDate = journal.date || submittedAt;
     const poseObj = getDailyReadingPose(st.number, poseDate);
     const sceneObj = getDailyReceiptScene(st.number, poseDate);
@@ -3397,7 +4000,8 @@ const OUTFIT_STYLES = [
       journal: JSON.parse(JSON.stringify(journal)),
       poseId: poseObj.id,
       sceneId: sceneObj.id,
-      submittedAt
+      submittedAt,
+      updatedAt: Date.now()
     };
 
     if (!appState.shared.submittedReceipts) appState.shared.submittedReceipts = {};
@@ -3412,14 +4016,17 @@ const OUTFIT_STYLES = [
     syncStudentPathsToFirebase({
       secretRoomUnlocked: true,
       receiptSubmittedAt: submittedAt,
-      number: st.number,
-      studentId: st.studentId
+      name: st.name,
+      house: st.house
     });
     syncSharedKeyToFirebase('submittedReceipts/' + receiptKey, submission);
     syncSharedKeyToFirebase('receiptHistory/' + historyKey, submission);
     updateRecordsUI({ preserveForm: true });
     updateHubUI();
-    showToast('오늘의 독서 영수증을 선생님께 제출했습니다! 비밀의 방이 열렸습니다!');
+    if (appState.teacherUnlocked && isTeacherModalOpen()) {
+      renderTeacherReceiptsLiveSection();
+    }
+    showToast(`오늘(${submittedAt}) 독서 영수증을 제출했습니다! 오늘 하루 비밀의 방이 열립니다!`);
   }
 
   /* ------------------------------------------------------------------------
@@ -3438,7 +4045,7 @@ const OUTFIT_STYLES = [
     if (!appState.shared.partyChats) appState.shared.partyChats = {};
     if (!Array.isArray(appState.shared.partyChats[z])) appState.shared.partyChats[z] = [];
     const st = appState.student;
-    appState.shared.partyChats[z].push({
+    const newEntry = {
       type: type || 'chat',
       studentId: st.studentId,
       number: st.number,
@@ -3446,11 +4053,25 @@ const OUTFIT_STYLES = [
       text: message,
       time: getNowTimeLabel(),
       createdAt: Date.now()
-    });
+    };
+    appState.shared.partyChats[z].push(newEntry);
     if (appState.shared.partyChats[z].length > 60) {
       appState.shared.partyChats[z] = appState.shared.partyChats[z].slice(-60);
     }
-    syncSharedKeyToFirebase('partyChats/' + z, appState.shared.partyChats[z]);
+    safeSaveSharedLocal();
+    try {
+      if (appState.firebaseReady && appState.dbRef) {
+        appState.dbRef.child('shared/partyChats/' + z).transaction((cur) => {
+          const arr = Array.isArray(cur) ? cur.slice() : (cur && typeof cur === 'object' ? Object.values(cur) : []);
+          arr.push(newEntry);
+          return arr.length > 60 ? arr.slice(-60) : arr;
+        }).catch(() => {
+          syncSharedKeyToFirebase('partyChats/' + z, appState.shared.partyChats[z]);
+        });
+      }
+    } catch (err) {
+      syncSharedKeyToFirebase('partyChats/' + z, appState.shared.partyChats[z]);
+    }
     renderPartyChat(z);
   }
 
@@ -4570,19 +5191,97 @@ const OUTFIT_STYLES = [
     });
   }
 
+  function isTeacherModalOpen() {
+    const modal = document.getElementById('modal-teacher');
+    return Boolean(modal && !modal.classList.contains('hidden'));
+  }
+
+  function getStudentCachedRecord(num) {
+    const n = Number(num) || 0;
+    if (!n) return null;
+    if (Number(appState.student.number) === n) return appState.student;
+    return (appState.allStudents && appState.allStudents['num_' + n]) || null;
+  }
+
+  function buildReceiptRecordFromStudentJournal(st, journal) {
+    if (!st || !journal) return null;
+    const dt = (journal.date && /^\d{4}-\d{2}-\d{2}$/.test(journal.date)) ? journal.date : getTodayISO();
+    const num = Number(st.number) || 1;
+    const poseObj = getDailyReadingPose(num, dt);
+    const sceneObj = getDailyReceiptScene(num, dt);
+    const assignedHouse = getAssignedHouseForNumber(num);
+    return {
+      number: num,
+      name: st.name || '신입생',
+      house: (assignedHouse && HOUSES[assignedHouse]) ? assignedHouse : (st.house || '그리핀도르'),
+      char: st.char || createDefaultStudent(num).char,
+      journal,
+      poseId: poseObj.id,
+      sceneId: sceneObj.id,
+      submittedAt: dt,
+      updatedAt: Number(journal.updatedAt) || Number(st.updatedAt) || 0,
+      isSubmittedReceipt: false
+    };
+  }
+
   function getAllSubmittedReceiptRecords() {
     const merged = {};
-    const putRec = (rec) => {
+    const putSubmitted = (rec) => {
       if (!rec || !rec.journal) return;
       const num = Number(rec.number) || 0;
+      if (!num) return;
       const dt = rec.submittedAt || (rec.journal && rec.journal.date) || '0000-00-00';
       const k = `${num}_${dt}`;
-      merged[k] = rec;
+      const existing = merged[k];
+      const nextRec = Object.assign({}, rec, {
+        number: num,
+        submittedAt: dt,
+        isSubmittedReceipt: true
+      });
+      if (!existing || !existing.isSubmittedReceipt || (Number(nextRec.updatedAt) || 0) >= (Number(existing.updatedAt) || 0)) {
+        merged[k] = nextRec;
+      }
     };
+
     const subMap = appState.shared.submittedReceipts || {};
-    Object.values(subMap).forEach(putRec);
+    Object.values(subMap).forEach(putSubmitted);
     const histMap = appState.shared.receiptHistory || {};
-    Object.values(histMap).forEach(putRec);
+    Object.values(histMap).forEach(putSubmitted);
+
+    // students 경로의 완료된 독서 일지도 실시간 병합 (학생이 일지를 작성·수정 즉시 교사 모드에 반영)
+    const studentsPool = Object.assign({}, appState.allStudents || {});
+    if (appState.student && appState.student.number) {
+      studentsPool['num_' + appState.student.number] = appState.student;
+    }
+    Object.values(studentsPool).forEach((st) => {
+      if (!st || !Array.isArray(st.journals) || st.journals.length === 0) return;
+      const num = Number(st.number) || 0;
+      if (!num) return;
+      st.journals.forEach((j) => {
+        if (!j || !j.date) return;
+        const dt = j.date;
+        const k = `${num}_${dt}`;
+        const existing = merged[k];
+        if (existing) {
+          // 같은 날짜에 이미 영수증이 있는 경우, 일지가 더 최근에 수정되었다면 최신 내용으로 보강
+          const jTs = Number(j.updatedAt) || 0;
+          const eTs = Number(existing.updatedAt) || 0;
+          if (jTs > eTs || (!existing.isSubmittedReceipt && jTs >= eTs)) {
+            merged[k] = Object.assign({}, existing, {
+              name: st.name || existing.name,
+              house: st.house || existing.house,
+              char: st.char || existing.char,
+              journal: j,
+              updatedAt: jTs
+            });
+          }
+        } else {
+          const autoRec = buildReceiptRecordFromStudentJournal(st, j);
+          if (autoRec) merged[k] = autoRec;
+        }
+      });
+    });
+
     return Object.values(merged);
   }
 
@@ -4590,7 +5289,7 @@ const OUTFIT_STYLES = [
     const dateSet = new Set();
     getAllSubmittedReceiptRecords().forEach((r) => {
       const dt = r.submittedAt || (r.journal && r.journal.date);
-      if (dt) dateSet.add(dt);
+      if (dt && /^\d{4}-\d{2}-\d{2}$/.test(dt)) dateSet.add(dt);
     });
     dateSet.add(getTodayISO());
     return Array.from(dateSet).sort((a, b) => (a < b ? 1 : -1));
@@ -4598,7 +5297,7 @@ const OUTFIT_STYLES = [
 
   function getFilteredTeacherReceipts() {
     const all = getAllSubmittedReceiptRecords();
-    const mode = appState.teacherPrintMode || 'student';
+    const mode = appState.teacherPrintMode || 'date';
     if (mode === 'date') {
       const dateSel = document.getElementById('teacher-print-date');
       const targetDate = (dateSel && dateSel.value) || getTodayISO();
@@ -4669,8 +5368,130 @@ const OUTFIT_STYLES = [
     return canvas;
   }
 
+  function renderTeacher9UpPreview(list, titlePrefix, pageIndex) {
+    const previewCanvas = document.getElementById('teacher-9up-preview-canvas');
+    const emptyMsg = document.getElementById('teacher-9up-preview-empty');
+    const captionEl = document.getElementById('teacher-preview-page-caption');
+    if (!previewCanvas) return;
+
+    const totalPages = Math.max(1, Math.ceil(list.length / 9));
+    const safePage = Math.min(totalPages - 1, Math.max(0, Number(pageIndex) || 0));
+
+    if (captionEl) {
+      captionEl.textContent = list.length === 0
+        ? '0장 (미리보기 없음)'
+        : `${safePage + 1} / ${totalPages} 페이지 (총 ${list.length}장)`;
+    }
+
+    if (list.length === 0) {
+      previewCanvas.classList.add('hidden');
+      if (emptyMsg) emptyMsg.classList.remove('hidden');
+      return;
+    }
+
+    previewCanvas.classList.remove('hidden');
+    if (emptyMsg) emptyMsg.classList.add('hidden');
+
+    const fullSheet = draw9UpReceiptSheetCanvas(safePage, list, titlePrefix);
+    const pctx = previewCanvas.getContext('2d');
+    pctx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+    pctx.drawImage(fullSheet, 0, 0, previewCanvas.width, previewCanvas.height);
+  }
+
+  function triggerCanvasPngDownload(canvas, filename) {
+    return new Promise((resolve) => {
+      const triggerHref = (href, shouldRevoke) => {
+        const link = document.createElement('a');
+        link.download = filename;
+        link.href = href;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        if (shouldRevoke) {
+          setTimeout(() => {
+            try { URL.revokeObjectURL(href); } catch (e) { /* ignore */ }
+          }, 4000);
+        }
+        resolve(true);
+      };
+
+      try {
+        if (canvas.toBlob) {
+          canvas.toBlob((blob) => {
+            if (blob) {
+              const url = URL.createObjectURL(blob);
+              triggerHref(url, true);
+            } else {
+              triggerHref(canvas.toDataURL('image/png'), false);
+            }
+          }, 'image/png');
+        } else {
+          triggerHref(canvas.toDataURL('image/png'), false);
+        }
+      } catch (err) {
+        try {
+          triggerHref(canvas.toDataURL('image/png'), false);
+        } catch (err2) {
+          resolve(false);
+        }
+      }
+    });
+  }
+
+  async function downloadAll9UpPagesSequentially() {
+    if (appState.isDownloading9Up) {
+      showToast('이미 전체 페이지 PNG 순차 다운로드가 진행 중입니다.');
+      return;
+    }
+    const { list, titlePrefix, filePrefix } = getFilteredTeacherReceipts();
+    if (list.length === 0) {
+      showToast('선택한 조건에 해당하는 독서 영수증이 없습니다.');
+      return;
+    }
+
+    const totalPages = Math.ceil(list.length / 9);
+    const btnAll = document.getElementById('btn-download-9up-png');
+    const progEl = document.getElementById('teacher-download-progress');
+    appState.isDownloading9Up = true;
+    if (btnAll) btnAll.disabled = true;
+    if (progEl) {
+      progEl.classList.remove('hidden');
+      progEl.textContent = `PNG 순차 다운로드 준비 중... (총 ${totalPages}페이지)`;
+    }
+
+    try {
+      for (let p = 0; p < totalPages; p++) {
+        const pageNum = p + 1;
+        const filename = `${filePrefix}_9분할_${pageNum}페이지.png`;
+        if (progEl) {
+          progEl.textContent = `PNG 저장 중: ${pageNum} / ${totalPages} 페이지 (${filename})`;
+        }
+        const sheetCanvas = draw9UpReceiptSheetCanvas(p, list, titlePrefix);
+        await triggerCanvasPngDownload(sheetCanvas, filename);
+        if (p < totalPages - 1) {
+          // ZIP 없이 브라우저 다중 다운로드 차단을 피하기 위해 약 320ms 간격으로 순차 다운로드
+          await new Promise((resolve) => setTimeout(resolve, 320));
+        }
+      }
+      if (progEl) {
+        progEl.textContent = totalPages > 1
+          ? `완료! 총 ${totalPages}개 PNG 파일을 차례대로 저장했습니다.`
+          : `완료! ${filePrefix}_9분할_1페이지.png 저장을 완료했습니다.`;
+      }
+      showToast(totalPages > 1
+        ? `총 ${totalPages}페이지 9분할 PNG를 차례대로 모두 저장했습니다!`
+        : '1페이지 9분할 PNG를 저장했습니다!');
+    } catch (err) {
+      showToast('9분할 PNG 순차 저장 중 오류가 발생했습니다.');
+    } finally {
+      appState.isDownloading9Up = false;
+      if (btnAll) btnAll.disabled = false;
+    }
+  }
+
   function updateTeacher9UpControls() {
-    const mode = appState.teacherPrintMode || 'student';
+    const mode = appState.teacherPrintMode || 'date';
     document.querySelectorAll('.teacher-print-mode-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.getAttribute('data-print-mode') === mode);
     });
@@ -4679,31 +5500,159 @@ const OUTFIT_STYLES = [
     if (stWrap) stWrap.classList.toggle('hidden', mode !== 'student');
     if (dtWrap) dtWrap.classList.toggle('hidden', mode !== 'date');
 
-    const { list, label } = getFilteredTeacherReceipts();
+    const { list, label, titlePrefix } = getFilteredTeacherReceipts();
+    const totalPages = Math.max(1, Math.ceil(list.length / 9));
     const infoEl = document.getElementById('teacher-print-mode-info');
     if (infoEl) {
+      const pageHint = list.length > 0 ? ` · 총 ${totalPages}페이지` : '';
       infoEl.textContent = mode === 'student'
-        ? `${label} 제출 영수증: 총 ${list.length}장`
-        : `${label} 날짜 제출 영수증: 총 ${list.length}명`;
+        ? `${label} 영수증: 총 ${list.length}장${pageHint}`
+        : `${label} 날짜 영수증: 총 ${list.length}명${pageHint}`;
+    }
+
+    const chipsWrap = document.getElementById('teacher-print-target-chips');
+    if (chipsWrap) {
+      chipsWrap.innerHTML = '';
+      if (list.length === 0) {
+        const empty = document.createElement('span');
+        empty.className = 'small-muted';
+        empty.textContent = mode === 'date'
+          ? `${label} 날짜에 작성·제출된 독서 영수증이 아직 없습니다.`
+          : `${label} 학생의 독서 영수증이 아직 없습니다.`;
+        chipsWrap.appendChild(empty);
+      } else {
+        list.forEach((item) => {
+          const chip = document.createElement('span');
+          chip.className = 'print-target-chip' + (item.isSubmittedReceipt ? '' : ' is-journal-only');
+          const dtTag = mode === 'student' ? ` (${item.submittedAt || (item.journal && item.journal.date) || ''})` : '';
+          const statusMark = item.isSubmittedReceipt ? '✓' : '일지';
+          chip.textContent = `${item.number}번 ${item.name || '신입생'}${dtTag} [${statusMark}]`;
+          chipsWrap.appendChild(chip);
+        });
+      }
     }
 
     const pageSel = document.getElementById('teacher-sheet-page');
+    let selectedPage = 0;
     if (pageSel) {
       const prevVal = pageSel.value || '0';
+      const pageSelFocused = document.activeElement === pageSel;
       const pages = Math.max(1, Math.ceil(list.length / 9));
-      pageSel.innerHTML = '';
-      for (let p = 0; p < pages; p++) {
-        const opt = document.createElement('option');
-        opt.value = String(p);
-        const from = p * 9 + 1;
-        const to = Math.min(list.length, (p + 1) * 9);
-        opt.textContent = list.length === 0
-          ? '1페이지 (제출된 영수증 없음)'
-          : `${p + 1}페이지 (${from}~${to}번째)`;
-        pageSel.appendChild(opt);
+      if (!pageSelFocused) {
+        pageSel.innerHTML = '';
+        for (let p = 0; p < pages; p++) {
+          const opt = document.createElement('option');
+          opt.value = String(p);
+          const from = p * 9 + 1;
+          const to = Math.min(list.length, (p + 1) * 9);
+          opt.textContent = list.length === 0
+            ? '1페이지 (영수증 없음)'
+            : `${p + 1}페이지 (${from}~${to}번째)`;
+          pageSel.appendChild(opt);
+        }
+        pageSel.value = Number(prevVal) < pages ? prevVal : '0';
       }
-      pageSel.value = Number(prevVal) < pages ? prevVal : '0';
+      selectedPage = Number(pageSel.value) || 0;
     }
+
+    const btnAll = document.getElementById('btn-download-9up-png');
+    if (btnAll && !appState.isDownloading9Up) {
+      btnAll.textContent = totalPages > 1
+        ? `전체 ${totalPages}페이지 PNG 순차 저장`
+        : '9분할 A4 PNG 저장 (1페이지)';
+    }
+
+    renderTeacher9UpPreview(list, titlePrefix, selectedPage);
+  }
+
+  function renderTeacherReceiptsLiveSection() {
+    const classSize = Math.max(1, Number(appState.shared.classSize) || 25);
+    const today = getTodayISO();
+    const subMap = appState.shared.submittedReceipts || {};
+    const histMap = appState.shared.receiptHistory || {};
+    const allRecs = getAllSubmittedReceiptRecords();
+
+    const policyDesc = document.getElementById('teacher-daily-policy-desc');
+    if (policyDesc) {
+      policyDesc.innerHTML =
+        `※ 제출 현황판은 <strong>오늘 날짜(${today}) 기준으로 매일 자동 초기화</strong>되어 오늘 제출·작성한 학생만 표시됩니다. 과거 날짜의 영수증과 학생별 누적 독서노트·갈레온은 그대로 보관되며, 아래 날짜 선택에서 언제든 출력할 수 있습니다.`;
+    }
+
+    // 우리 반 번호별 '오늘 날짜 기준' 독서 영수증 제출 및 일지 작성 현황 격자
+    const subGrid = document.getElementById('teacher-submission-grid');
+    let todaySubmittedCount = 0;
+    let todayWrittenOnlyCount = 0;
+    if (subGrid) {
+      subGrid.innerHTML = '';
+      for (let num = 1; num <= classSize; num++) {
+        const subRec = subMap['num_' + num] || subMap[String(num)];
+        const histToday = histMap[`${num}_${today}`] || histMap[`num_${num}_${today}`];
+        const stCached = getStudentCachedRecord(num);
+        const submittedToday = Boolean(
+          histToday ||
+          (subRec && subRec.submittedAt === today) ||
+          (stCached && stCached.receiptSubmittedAt === today)
+        );
+        const todayJournals = (stCached && Array.isArray(stCached.journals))
+          ? stCached.journals.filter((j) => j && j.date === today)
+          : [];
+        const wroteToday = todayJournals.length > 0;
+        const totalJournals = (stCached && Array.isArray(stCached.journals)) ? stCached.journals.length : 0;
+        const displayName = (histToday && histToday.name)
+          || (subRec && subRec.name)
+          || (stCached && stCached.name && stCached.name !== '신입생' ? stCached.name : '')
+          || '';
+
+        const cell = document.createElement('div');
+        if (submittedToday) {
+          todaySubmittedCount += 1;
+          cell.className = 'submission-cell submitted';
+          const totalSubDays = allRecs.filter((r) => Number(r.number) === num && r.isSubmittedReceipt).length;
+          cell.innerHTML = `<span>${num}번 ${displayName}</span><small>오늘 제출 완료 ✓ (누적 ${Math.max(1, totalSubDays)}일)</small>`;
+        } else if (wroteToday) {
+          todayWrittenOnlyCount += 1;
+          cell.className = 'submission-cell written-today';
+          cell.innerHTML = `<span>${num}번 ${displayName}</span><small>오늘 일지 작성 · 미제출</small>`;
+        } else {
+          cell.className = 'submission-cell';
+          const accText = totalJournals > 0 ? `오늘 미제출 (누적 ${totalJournals}편)` : '오늘 미제출';
+          cell.innerHTML = `<span>${num}번 ${displayName}</span><small>${accText}</small>`;
+        }
+        subGrid.appendChild(cell);
+      }
+    }
+
+    const sumEl = document.getElementById('teacher-submitted-summary');
+    if (sumEl) {
+      sumEl.textContent = todayWrittenOnlyCount > 0
+        ? `오늘(${today}) 제출 ${todaySubmittedCount} / ${classSize}명 · 일지작성 ${todayWrittenOnlyCount}명`
+        : `오늘(${today}) 제출 ${todaySubmittedCount} / ${classSize}명`;
+    }
+
+    // 9분할 출력용 학생 번호 & 날짜 드롭다운 갱신 (교사가 고른 선택값·포커스 유지)
+    const pNumSel = document.getElementById('teacher-print-student-num');
+    if (pNumSel && document.activeElement !== pNumSel) {
+      populateNumberSelect(pNumSel, pNumSel.value || appState.student.number);
+    }
+
+    const pDateSel = document.getElementById('teacher-print-date');
+    if (pDateSel && document.activeElement !== pDateSel) {
+      const prevDt = pDateSel.value;
+      const dates = getAvailableReceiptDates();
+      pDateSel.innerHTML = '';
+      dates.forEach((dt) => {
+        const opt = document.createElement('option');
+        opt.value = dt;
+        const cnt = allRecs.filter((r) => (r.submittedAt || (r.journal && r.journal.date)) === dt).length;
+        const todayTag = dt === today ? ' · 오늘' : '';
+        opt.textContent = `${dt}${todayTag} (${cnt}명)`;
+        pDateSel.appendChild(opt);
+      });
+      pDateSel.value = (prevDt && dates.includes(prevDt)) ? prevDt : dates[0];
+    }
+
+    updateSyncBadge(appState.firebaseConnected);
+    updateTeacher9UpControls();
   }
 
   function getAssignedHouseForNumber(num) {
@@ -4732,13 +5681,16 @@ const OUTFIT_STYLES = [
     }
   }
 
-  function renderTeacherAdminPanel() {
+  function renderTeacherAdminPanel(options) {
+    const opts = options || {};
     const classSize = Math.max(1, Number(appState.shared.classSize) || 25);
     const sizeInp = document.getElementById('teacher-class-size-input');
-    if (sizeInp) sizeInp.value = classSize;
+    if (sizeInp && document.activeElement !== sizeInp) sizeInp.value = classSize;
 
     const uNumSel = document.getElementById('teacher-unlock-student-num');
-    populateNumberSelect(uNumSel, (uNumSel && uNumSel.value) || appState.student.number);
+    if (uNumSel && document.activeElement !== uNumSel) {
+      populateNumberSelect(uNumSel, uNumSel.value || appState.student.number);
+    }
     renderTeacherIndividualUnlocks();
 
     // 기숙사 브러시 선택 버튼 활성화 상태 동기화
@@ -4767,7 +5719,9 @@ const OUTFIT_STYLES = [
           setNumberHouseAssignment(num, brush);
           applyRosterHouseLock();
           syncSharedKeyToFirebase('roster', appState.shared.roster);
-          syncStudentToFirebase();
+          if (Number(appState.student.number) === num) {
+            syncStudentPathsToFirebase({ house: appState.student.house });
+          }
           updateHeaderUI();
           renderTeacherAdminPanel();
           showToast(brush ? `${num}번 학생 → ${brush} 배정 완료` : `${num}번 학생 기숙사 배정 해제됨`);
@@ -4791,125 +5745,115 @@ const OUTFIT_STYLES = [
       summaryEl.appendChild(unPill);
     }
 
-    // 우리 반 번호별 독서 영수증 제출 현황 격자
-    const subMap = appState.shared.submittedReceipts || {};
-    const allRecs = getAllSubmittedReceiptRecords();
-    const subGrid = document.getElementById('teacher-submission-grid');
-    let submittedCount = 0;
-    if (subGrid) {
-      subGrid.innerHTML = '';
-      for (let num = 1; num <= classSize; num++) {
-        const rec = subMap['num_' + num] || subMap[String(num)];
-        const countForNum = allRecs.filter((r) => Number(r.number) === num).length;
-        if (rec || countForNum > 0) submittedCount++;
-        const cell = document.createElement('div');
-        cell.className = 'submission-cell' + ((rec || countForNum > 0) ? ' submitted' : '');
-        cell.innerHTML = (rec || countForNum > 0)
-          ? `<span>${num}번 ${(rec && rec.name) || ''}</span><small>총 ${Math.max(1, countForNum)}회 (${(rec && rec.submittedAt) || ''})</small>`
-          : `<span>${num}번</span><small>미제출</small>`;
-        subGrid.appendChild(cell);
-      }
-    }
-    const sumEl = document.getElementById('teacher-submitted-summary');
-    if (sumEl) sumEl.textContent = `제출 ${submittedCount} / ${classSize}명`;
-
-    // 9분할 출력용 학생 번호 & 날짜 목록 채우기
-    const pNumSel = document.getElementById('teacher-print-student-num');
-    populateNumberSelect(pNumSel, (pNumSel && pNumSel.value) || appState.student.number);
-
-    const pDateSel = document.getElementById('teacher-print-date');
-    if (pDateSel) {
-      const prevDt = pDateSel.value;
-      const dates = getAvailableReceiptDates();
-      pDateSel.innerHTML = '';
-      dates.forEach((dt) => {
-        const opt = document.createElement('option');
-        opt.value = dt;
-        const cnt = allRecs.filter((r) => (r.submittedAt || (r.journal && r.journal.date)) === dt).length;
-        opt.textContent = `${dt} (${cnt}명)`;
-        pDateSel.appendChild(opt);
-      });
-      pDateSel.value = (prevDt && dates.includes(prevDt)) ? prevDt : dates[0];
-    }
-
-    updateTeacher9UpControls();
+    // 3. 실시간 독서 영수증 제출 현황 & 9분할 인쇄 영역
+    renderTeacherReceiptsLiveSection();
 
     // TEACHER_UPGRADES 관리 목록 (투명 배경 미리보기 & 배율 표시)
     const upgList = document.getElementById('teacher-upgrades-list');
-    upgList.innerHTML = '';
-    (appState.shared.teacherUpgrades || []).forEach((u, uIdx) => {
-      const row = document.createElement('div');
-      row.className = 'upgrade-item-row';
+    if (upgList) {
+      upgList.innerHTML = '';
+      (appState.shared.teacherUpgrades || []).forEach((u, uIdx) => {
+        const row = document.createElement('div');
+        row.className = 'upgrade-item-row';
 
-      const info = document.createElement('div');
-      info.className = 'upgrade-item-info';
+        const info = document.createElement('div');
+        info.className = 'upgrade-item-info';
 
-      const miniCvs = document.createElement('canvas');
-      miniCvs.width = 32;
-      miniCvs.height = 32;
-      if (Array.isArray(u.pixels) && u.pixels.length === 256) {
-        drawPixelMatrix16(miniCvs.getContext('2d'), u.pixels, 0, 0, 2);
-      } else {
-        const sp = u.id === 'upg_snitch' ? 'snitch' : (u.id === 'upg_floatcandle' ? 'candle' : 'custom');
-        drawPixelPropSprite(miniCvs.getContext('2d'), sp, 0, 0, 2, u.color);
-      }
+        const miniCvs = document.createElement('canvas');
+        miniCvs.width = 32;
+        miniCvs.height = 32;
+        if (Array.isArray(u.pixels) && u.pixels.length === 256) {
+          drawPixelMatrix16(miniCvs.getContext('2d'), u.pixels, 0, 0, 2);
+        } else {
+          const sp = u.id === 'upg_snitch' ? 'snitch' : (u.id === 'upg_floatcandle' ? 'candle' : 'custom');
+          drawPixelPropSprite(miniCvs.getContext('2d'), sp, 0, 0, 2, u.color);
+        }
 
-      const txt = document.createElement('span');
-      const scaleTxt = u.type === 'partyProp' ? ` · 배율 ${u.scale || 1}배` : '';
-      txt.innerHTML = `<strong>${u.name}</strong> (${u.type === 'partyProp' ? '비밀의 방 소품' : '캐릭터 액세서리'}${scaleTxt})`;
+        const txt = document.createElement('span');
+        const scaleTxt = u.type === 'partyProp' ? ` · 배율 ${u.scale || 1}배` : '';
+        txt.innerHTML = `<strong>${u.name}</strong> (${u.type === 'partyProp' ? '비밀의 방 소품' : '캐릭터 액세서리'}${scaleTxt})`;
 
-      info.appendChild(miniCvs);
-      info.appendChild(txt);
-      row.appendChild(info);
+        info.appendChild(miniCvs);
+        info.appendChild(txt);
+        row.appendChild(info);
 
-      const actWrap = document.createElement('div');
-      actWrap.className = 'upgrade-item-actions';
+        const actWrap = document.createElement('div');
+        actWrap.className = 'upgrade-item-actions';
 
-      const toggleBtn = document.createElement('button');
-      toggleBtn.type = 'button';
-      toggleBtn.className = 'pixel-btn btn-small ' + (u.enabled ? 'btn-emerald' : '');
-      toggleBtn.textContent = u.enabled ? '활성화됨' : '꺼짐';
-      toggleBtn.addEventListener('click', () => {
-        u.enabled = !u.enabled;
-        syncSharedKeyToFirebase('teacherUpgrades', appState.shared.teacherUpgrades);
-        renderTeacherAdminPanel();
-        if (appState.currentScreen === 'party') renderPartyUI();
-      });
-      actWrap.appendChild(toggleBtn);
-
-      if (u.id && u.id.startsWith('custom_')) {
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'pixel-btn btn-small btn-danger';
-        delBtn.textContent = '삭제';
-        delBtn.addEventListener('click', () => {
-          appState.shared.teacherUpgrades.splice(uIdx, 1);
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = 'pixel-btn btn-small ' + (u.enabled ? 'btn-emerald' : '');
+        toggleBtn.textContent = u.enabled ? '활성화됨' : '꺼짐';
+        toggleBtn.addEventListener('click', () => {
+          u.enabled = !u.enabled;
           syncSharedKeyToFirebase('teacherUpgrades', appState.shared.teacherUpgrades);
           renderTeacherAdminPanel();
           if (appState.currentScreen === 'party') renderPartyUI();
         });
-        actWrap.appendChild(delBtn);
-      }
+        actWrap.appendChild(toggleBtn);
 
-      row.appendChild(actWrap);
-      upgList.appendChild(row);
-    });
+        if (u.id && u.id.startsWith('custom_')) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'pixel-btn btn-small btn-danger';
+          delBtn.textContent = '삭제';
+          delBtn.addEventListener('click', () => {
+            appState.shared.teacherUpgrades.splice(uIdx, 1);
+            syncSharedKeyToFirebase('teacherUpgrades', appState.shared.teacherUpgrades);
+            renderTeacherAdminPanel();
+            if (appState.currentScreen === 'party') renderPartyUI();
+          });
+          actWrap.appendChild(delBtn);
+        }
 
-    renderPixelPaintStudio();
+        row.appendChild(actWrap);
+        upgList.appendChild(row);
+      });
+    }
+
+    if (!opts.skipPaintStudio) {
+      renderPixelPaintStudio();
+    }
   }
 
-  function refreshAllViewsAfterSync() {
+  function refreshAllViewsAfterSync(options) {
+    const opts = options || {};
     updateHeaderUI();
     if (appState.currentScreen === 'hub') updateHubUI();
     if (appState.currentScreen === 'records') updateRecordsUI({ preserveForm: true });
     if (appState.currentScreen === 'party') renderPartyUI();
     if (appState.currentScreen === 'scripts') renderScriptRoom();
-    if (appState.teacherUnlocked) renderTeacherAdminPanel();
+    if (appState.teacherUnlocked && isTeacherModalOpen()) {
+      // 실시간 동기화 시 픽셀 그림판이나 입력 포커스를 방해하지 않도록 skipPaintStudio 적용
+      renderTeacherAdminPanel({ skipPaintStudio: true });
+    }
     const custModal = document.getElementById('modal-customize');
     if (custModal && !custModal.classList.contains('hidden')) {
       const houseLbl = document.getElementById('customize-house-label');
       if (houseLbl) houseLbl.textContent = `기숙사 : ${getHouseAnimalLabel(appState.student.house)}`;
     }
+    if (!opts.skipBadge) updateSyncBadge(appState.firebaseConnected);
+  }
+
+  function checkDailyRollover() {
+    const today = getTodayISO();
+    if (!appState.lastKnownDateISO) {
+      appState.lastKnownDateISO = today;
+      return;
+    }
+    if (appState.lastKnownDateISO === today) return;
+    appState.lastKnownDateISO = today;
+    applyRosterHouseLock();
+    const dateEl = document.getElementById('journal-date');
+    if (dateEl && appState.currentJournalIndex < 0 && !hasActiveJournalInput() && !isJournalFormFocused()) {
+      dateEl.value = today;
+    }
+    updateHubUI();
+    if (appState.currentScreen === 'records') updateRecordsUI({ preserveForm: true });
+    if (appState.teacherUnlocked && isTeacherModalOpen()) {
+      renderTeacherReceiptsLiveSection();
+    }
+    showToast(`새로운 날짜(${today})가 시작되었습니다! 오늘의 독서 영수증을 제출할 수 있습니다.`);
   }
 
   /* ------------------------------------------------------------------------
@@ -4918,11 +5862,43 @@ const OUTFIT_STYLES = [
   document.addEventListener('DOMContentLoaded', () => {
     try {
       hydratePixelIcons();
+      appState.lastKnownDateISO = getTodayISO();
       safeLoadLocal();
       applyRosterHouseLock();
       initFirebaseSafely();
       updateHeaderUI();
       switchScreen('title');
+
+      // 자정(날짜 변경) 자동 감지 -> 새 날짜 기준 영수증 제출·비밀의 방·교사 현황판 자동 갱신 (누적 노트·갈레온 보존)
+      setInterval(checkDailyRollover, 30000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) checkDailyRollover();
+      });
+      window.addEventListener('focus', checkDailyRollover);
+
+      // 같은 브라우저의 다른 탭(학생 탭 <-> 교사 탭)에서도 오프라인/로컬 변경 사항 실시간 반영
+      window.addEventListener('storage', (ev) => {
+        if (!ev || !ev.key || !ev.key.startsWith('hw_play_rpg_')) return;
+        try {
+          if (ev.key === STORAGE_KEY_SHARED && ev.newValue) {
+            const parsedSh = JSON.parse(ev.newValue);
+            applySharedSnapshot(parsedSh);
+          } else if (ev.key.startsWith(STORAGE_KEY_STATE + '_num_') && ev.newValue) {
+            const numPart = Number(ev.key.slice((STORAGE_KEY_STATE + '_num_').length));
+            if (numPart) {
+              const parsedSt = JSON.parse(ev.newValue);
+              appState.allStudents['num_' + numPart] = hydrateLoadedStudent(numPart, parsedSt);
+              if (Number(appState.student.number) === numPart) {
+                applyRemoteStudentSnapshot(numPart, parsedSt);
+              } else if (appState.teacherUnlocked && isTeacherModalOpen()) {
+                renderTeacherReceiptsLiveSection();
+              }
+            }
+          }
+        } catch (err) {
+          // ignore
+        }
+      });
 
       const onClick = (id, fn) => {
         const el = document.getElementById(id);
@@ -4962,8 +5938,8 @@ const OUTFIT_STYLES = [
       });
 
       onClick('btn-go-party-from-records', () => {
-        if (!appState.student.secretRoomUnlocked) {
-          showToast('먼저 선생님께 독서 영수증을 제출해야 비밀의 방이 열립니다!');
+        if (!isSecretRoomUnlockedToday()) {
+          showToast(`오늘(${getTodayISO()}) 독서 영수증을 선생님께 제출해야 비밀의 방이 열립니다!`);
           return;
         }
         appState.partyZone = 'lobby';
@@ -4974,8 +5950,8 @@ const OUTFIT_STYLES = [
         door.addEventListener('click', () => {
           const target = door.getAttribute('data-door');
           if (target === 'party') {
-            if (!appState.student.secretRoomUnlocked) {
-              showToast('잠겨 있습니다! 기록의 방에서 선생님께 독서 영수증을 제출하면 열립니다.');
+            if (!isSecretRoomUnlockedToday()) {
+              showToast(`오늘(${getTodayISO()}) 잠겨 있습니다! 기록의 방에서 오늘 독서 영수증을 제출하면 열립니다.`);
               return;
             }
             appState.partyZone = 'lobby';
@@ -4984,7 +5960,7 @@ const OUTFIT_STYLES = [
         });
       });
 
-      // --- 타이틀 화면 출석번호 간편 로그인 (번호 선택만 진행, 닉네임은 커스텀 저장값 자동 반영) ---
+      // --- 타이틀 화면 출석번호 간편 로그인 (원격 데이터 안전 병합 · 기존 기록 덮어쓰기 방지) ---
       const loginForm = document.getElementById('title-login-form');
       if (loginForm) {
         loginForm.addEventListener('submit', (e) => {
@@ -4992,7 +5968,6 @@ const OUTFIT_STYLES = [
           const numVal = Number(document.getElementById('login-student-number').value) || 1;
           switchStudentNumber(numVal);
           applyRosterHouseLock();
-          syncStudentToFirebase();
           appState.loggedIn = true;
           updateHeaderUI();
           showToast(`${appState.student.number}번 ${appState.student.name || '신입생'}님, 호그와트에 오신 것을 환영합니다!`);
@@ -5076,8 +6051,15 @@ const OUTFIT_STYLES = [
       // --- 선생님 모드 모달 ---
       const openTeacherModal = () => {
         document.getElementById('teacher-auth-error').textContent = '';
-        if (appState.teacherUnlocked) renderTeacherAdminPanel();
         document.getElementById('modal-teacher').classList.remove('hidden');
+        if (appState.teacherUnlocked) {
+          renderTeacherAdminPanel();
+          if (appState.firebaseReady && appState.dbRef) {
+            appState.dbRef.child('students').once('value').then((s) => {
+              if (s.val()) applyAllStudentsSnapshot(s.val());
+            }).catch(() => {});
+          }
+        }
       };
       onClick('btn-open-teacher', openTeacherModal);
       onClick('btn-close-teacher', () => {
@@ -5090,6 +6072,11 @@ const OUTFIT_STYLES = [
           document.getElementById('teacher-auth-gate').classList.add('hidden');
           document.getElementById('teacher-admin-panel').classList.remove('hidden');
           renderTeacherAdminPanel();
+          if (appState.firebaseReady && appState.dbRef) {
+            appState.dbRef.child('students').once('value').then((s) => {
+              if (s.val()) applyAllStudentsSnapshot(s.val());
+            }).catch(() => {});
+          }
         } else {
           document.getElementById('teacher-auth-error').textContent = '선생님 코드가 올바르지 않습니다.';
         }
@@ -5142,7 +6129,7 @@ const OUTFIT_STYLES = [
         });
         applyRosterHouseLock();
         syncSharedKeyToFirebase('roster', appState.shared.roster);
-        syncStudentToFirebase();
+        syncStudentPathsToFirebase({ house: appState.student.house });
         updateHeaderUI();
         renderTeacherAdminPanel();
         showToast(`${classSize}명을 4개 기숙사에 고르게 자동 배분했습니다!`);
@@ -5152,16 +6139,16 @@ const OUTFIT_STYLES = [
         appState.shared.roster = {};
         applyRosterHouseLock();
         syncSharedKeyToFirebase('roster', appState.shared.roster);
-        syncStudentToFirebase();
+        syncStudentPathsToFirebase({ house: appState.student.house });
         updateHeaderUI();
         renderTeacherAdminPanel();
         showToast('전체 기숙사 배정이 초기화되었습니다.');
       });
 
-      // 9분할 PNG 저장 및 인쇄 (모드 1: 개별 학생 모아 인쇄 / 모드 2: 반 전체 날짜별 인쇄)
+      // 9분할 PNG 저장 및 인쇄 (모드 1: 날짜별 반 전체 인쇄 / 모드 2: 개별 학생 모아 인쇄)
       document.querySelectorAll('.teacher-print-mode-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
-          appState.teacherPrintMode = btn.getAttribute('data-print-mode') || 'student';
+          appState.teacherPrintMode = btn.getAttribute('data-print-mode') || 'date';
           updateTeacher9UpControls();
         });
       });
@@ -5169,48 +6156,58 @@ const OUTFIT_STYLES = [
       if (printStSel) printStSel.addEventListener('change', updateTeacher9UpControls);
       const printDtSel = document.getElementById('teacher-print-date');
       if (printDtSel) printDtSel.addEventListener('change', updateTeacher9UpControls);
+      const sheetPageSel = document.getElementById('teacher-sheet-page');
+      if (sheetPageSel) sheetPageSel.addEventListener('change', updateTeacher9UpControls);
 
+      // 전체 페이지 개별 PNG 순차 다운로드 (ZIP 미사용, 1페이지 -> 2페이지 -> ... 320ms 간격)
       onClick('btn-download-9up-png', () => {
+        downloadAll9UpPagesSequentially();
+      });
+
+      // 현재 미리보기 중인 1페이지만 PNG 저장
+      onClick('btn-download-9up-current-png', async () => {
         const { list, titlePrefix, filePrefix } = getFilteredTeacherReceipts();
         if (list.length === 0) {
-          showToast('선택한 조건에 해당하는 제출된 독서 영수증이 없습니다.');
+          showToast('선택한 조건에 해당하는 독서 영수증이 없습니다.');
           return;
         }
-        const pageIdx = Number(document.getElementById('teacher-sheet-page').value) || 0;
+        const pageIdx = Number((document.getElementById('teacher-sheet-page') || {}).value) || 0;
         const sheetCanvas = draw9UpReceiptSheetCanvas(pageIdx, list, titlePrefix);
-        try {
-          const link = document.createElement('a');
-          link.download = `${filePrefix}_9분할_페이지${pageIdx + 1}.png`;
-          link.href = sheetCanvas.toDataURL('image/png');
-          link.click();
-          showToast(`${pageIdx + 1}페이지 9분할 PNG를 저장했습니다!`);
-        } catch (err) {
-          showToast('9분할 PNG 저장 중 오류가 발생했습니다.');
-        }
+        const filename = `${filePrefix}_9분할_${pageIdx + 1}페이지.png`;
+        const ok = await triggerCanvasPngDownload(sheetCanvas, filename);
+        showToast(ok ? `${pageIdx + 1}페이지 9분할 PNG를 저장했습니다!` : '9분할 PNG 저장 중 오류가 발생했습니다.');
       });
 
       onClick('btn-print-9up', () => {
         const { list, titlePrefix } = getFilteredTeacherReceipts();
         if (list.length === 0) {
-          showToast('선택한 조건에 해당하는 제출된 독서 영수증이 없습니다.');
+          showToast('선택한 조건에 해당하는 독서 영수증이 없습니다.');
           return;
         }
         const totalPages = Math.ceil(list.length / 9);
         const printArea = document.getElementById('print-only-script');
         printArea.innerHTML = '';
+        const loadPromises = [];
         for (let p = 0; p < totalPages; p++) {
           const cvs = draw9UpReceiptSheetCanvas(p, list, titlePrefix);
           const img = document.createElement('img');
           img.className = 'print-sheet-img';
+          const pLoad = new Promise((resolve) => {
+            img.onload = resolve;
+            img.onerror = resolve;
+          });
           img.src = cvs.toDataURL('image/png');
           printArea.appendChild(img);
+          loadPromises.push(pLoad);
         }
-        window.print();
+        Promise.all(loadPromises).then(() => {
+          window.print();
+        });
       });
 
       onClick('btn-teacher-grant-galleon', () => {
         appState.student.galleons += 5;
-        syncStudentToFirebase();
+        syncStudentPathsToFirebase({ galleons: appState.student.galleons });
         updateHeaderUI();
         showToast('+5 갈레온이 지급되었습니다.');
       });
@@ -5227,6 +6224,7 @@ const OUTFIT_STYLES = [
         appState.student.secretRoomUnlocked = false;
         appState.student.receiptSubmittedAt = '';
         appState.currentJournalIndex = -1;
+        appState.currentJournalId = '';
         clearJournalDraft(stNum);
         if (appState.shared.submittedReceipts) {
           delete appState.shared.submittedReceipts['num_' + stNum];
@@ -5243,7 +6241,7 @@ const OUTFIT_STYLES = [
             }
           });
         }
-        syncStudentToFirebase();
+        syncStudentToFirebase({ forceReplace: true });
         refreshAllViewsAfterSync();
         if (appState.currentScreen === 'exams') renderExamRoom();
         if (appState.currentScreen === 'records') updateRecordsUI({ forceReset: true });
@@ -5301,10 +6299,13 @@ const OUTFIT_STYLES = [
         }
         appState.shared = createDefaultShared();
         appState.student = createDefaultStudent(1);
+        appState.allStudents = {};
+        appState.pendingStudentPatches = {};
         appState.loggedIn = false;
         appState.partyZone = 'lobby';
         appState.decorateMode = false;
         appState.currentJournalIndex = -1;
+        appState.currentJournalId = '';
         appState.teacherUnlocked = false;
         try {
           if (appState.firebaseReady && appState.dbRef) {
@@ -5413,8 +6414,9 @@ const OUTFIT_STYLES = [
       ['journal-date', 'journal-chapter', 'journal-pages', 'journal-quote', 'journal-personality', 'journal-scene'].forEach((fid) => {
         const el = document.getElementById(fid);
         if (!el) return;
-        const ev = fid === 'journal-date' ? 'change' : 'input';
-        el.addEventListener(ev, saveJournalDraft);
+        el.addEventListener('input', saveJournalDraft);
+        el.addEventListener('change', saveJournalDraft);
+        el.addEventListener('compositionend', saveJournalDraft);
       });
 
       const jForm = document.getElementById('journal-form');
@@ -5424,8 +6426,10 @@ const OUTFIT_STYLES = [
           const st = appState.student;
           const dateVal = document.getElementById('journal-date').value || getTodayISO();
           const isEditing = appState.currentJournalIndex >= 0 && st.journals[appState.currentJournalIndex];
-          const existingId = isEditing ? st.journals[appState.currentJournalIndex].id : '';
+          const existingItem = isEditing ? st.journals[appState.currentJournalIndex] : null;
+          const existingId = existingItem ? existingItem.id : '';
           const entryId = existingId || generateJournalId(st.number, dateVal, st.journals);
+          const nowTs = Date.now();
           const entry = {
             id: entryId,
             date: dateVal,
@@ -5433,17 +6437,22 @@ const OUTFIT_STYLES = [
             pages: document.getElementById('journal-pages').value.trim(),
             quote: document.getElementById('journal-quote').value.trim(),
             personality: document.getElementById('journal-personality').value.trim(),
-            scene: document.getElementById('journal-scene').value.trim()
+            scene: document.getElementById('journal-scene').value.trim(),
+            createdAt: (existingItem && existingItem.createdAt) || nowTs,
+            updatedAt: nowTs
           };
           let targetIdx = appState.currentJournalIndex;
           if (isEditing) {
             st.journals[targetIdx] = entry;
+            appState.currentJournalId = entry.id;
+            clearJournalDraft(st.number);
             document.getElementById('journal-save-feedback').textContent = '일지가 수정되어 저장되었습니다.';
             showToast('기존 독서 일지를 수정했습니다!');
           } else {
             st.journals.push(entry);
             targetIdx = st.journals.length - 1;
             appState.currentJournalIndex = targetIdx;
+            appState.currentJournalId = entry.id;
             st.galleons += 1;
             clearJournalDraft(st.number);
             document.getElementById('journal-save-feedback').textContent = '완료! +1 갈레온 지급 & 인증 카드 발급!';
@@ -5456,20 +6465,46 @@ const OUTFIT_STYLES = [
             galleons: st.galleons,
             readingStreak: st.readingStreak,
             unlockedCosmetics: st.unlockedCosmetics,
-            number: st.number,
-            studentId: st.studentId
+            name: st.name,
+            house: st.house
           });
+
+          // 이미 오늘 영수증을 제출한 학생이 오늘 제출된 일지를 수정한 경우 제출 영수증에도 최신 내용 반영
+          const today = getTodayISO();
+          const receiptKey = 'num_' + st.number;
+          const historyKey = `${st.number}_${today}`;
+          const existingSub = appState.shared.submittedReceipts && appState.shared.submittedReceipts[receiptKey];
+          if (existingSub && existingSub.submittedAt === today && existingSub.journal &&
+              (existingSub.journal.id === entry.id || entry.date === today)) {
+            const updatedSub = Object.assign({}, existingSub, {
+              name: st.name,
+              house: st.house,
+              char: JSON.parse(JSON.stringify(st.char)),
+              journal: JSON.parse(JSON.stringify(entry)),
+              updatedAt: nowTs
+            });
+            appState.shared.submittedReceipts[receiptKey] = updatedSub;
+            if (!appState.shared.receiptHistory) appState.shared.receiptHistory = {};
+            appState.shared.receiptHistory[historyKey] = updatedSub;
+            syncSharedKeyToFirebase('submittedReceipts/' + receiptKey, updatedSub);
+            syncSharedKeyToFirebase('receiptHistory/' + historyKey, updatedSub);
+          }
+
           if (newlyUnlocked.length > 0) {
             const names = newlyUnlocked.map((u) => u.label).join(', ');
             showToast(`독서일지 연속 달성! 꾸미기 [${names}] 해금!`);
           }
           updateHeaderUI();
           updateRecordsUI();
+          if (appState.teacherUnlocked && isTeacherModalOpen()) {
+            renderTeacherReceiptsLiveSection();
+          }
         });
       }
 
       onClick('btn-journal-new', () => {
         appState.currentJournalIndex = -1;
+        appState.currentJournalId = '';
         clearJournalDraft(appState.student.number);
         document.getElementById('journal-save-feedback').textContent = '';
         updateRecordsUI({ forceReset: true });
@@ -5477,20 +6512,28 @@ const OUTFIT_STYLES = [
       onClick('btn-journal-prev', () => {
         const len = appState.student.journals.length;
         if (len === 0) return;
+        saveJournalDraft();
         appState.currentJournalIndex = appState.currentJournalIndex <= 0 ? 0 : appState.currentJournalIndex - 1;
+        appState.currentJournalId = (appState.student.journals[appState.currentJournalIndex] && appState.student.journals[appState.currentJournalIndex].id) || '';
         updateRecordsUI();
       });
       onClick('btn-journal-next', () => {
         const len = appState.student.journals.length;
         if (len === 0) return;
+        saveJournalDraft();
         if (appState.currentJournalIndex < 0) appState.currentJournalIndex = 0;
         else if (appState.currentJournalIndex < len - 1) appState.currentJournalIndex += 1;
+        appState.currentJournalId = (appState.student.journals[appState.currentJournalIndex] && appState.student.journals[appState.currentJournalIndex].id) || '';
         updateRecordsUI();
       });
       const jHistSel = document.getElementById('journal-history-select');
       if (jHistSel) {
         jHistSel.addEventListener('change', (e) => {
+          saveJournalDraft();
           appState.currentJournalIndex = Number(e.target.value);
+          appState.currentJournalId = (appState.currentJournalIndex >= 0 && appState.student.journals[appState.currentJournalIndex])
+            ? (appState.student.journals[appState.currentJournalIndex].id || '')
+            : '';
           updateRecordsUI({ forceDraftReload: appState.currentJournalIndex < 0 });
         });
       }
@@ -5573,7 +6616,7 @@ const OUTFIT_STYLES = [
               return;
             }
             if (!appState.shared.partyRooms[zone]) appState.shared.partyRooms[zone] = [];
-            appState.shared.partyRooms[zone].push({
+            const newPlaced = {
               id: appState.pendingShopItem.id,
               name: appState.pendingShopItem.name,
               sprite: appState.pendingShopItem.sprite,
@@ -5586,11 +6629,25 @@ const OUTFIT_STYLES = [
               y: Math.max(0.32, Math.min(0.92, ry)),
               ownerNumber: appState.student.number,
               owner: appState.student.name
-            });
+            };
+            appState.shared.partyRooms[zone].push(newPlaced);
             appState.student.galleons -= 1;
             appState.pendingShopItem = null;
-            syncStudentToFirebase();
-            syncSharedKeyToFirebase('partyRooms/' + zone, appState.shared.partyRooms[zone]);
+            syncStudentPathsToFirebase({ galleons: appState.student.galleons });
+            safeSaveSharedLocal();
+            try {
+              if (appState.firebaseReady && appState.dbRef) {
+                appState.dbRef.child('shared/partyRooms/' + zone).transaction((cur) => {
+                  const list = Array.isArray(cur) ? cur.slice() : (cur && typeof cur === 'object' ? Object.values(cur) : []);
+                  list.push(newPlaced);
+                  return list;
+                }).catch(() => {
+                  syncSharedKeyToFirebase('partyRooms/' + zone, appState.shared.partyRooms[zone]);
+                });
+              }
+            } catch (err) {
+              syncSharedKeyToFirebase('partyRooms/' + zone, appState.shared.partyRooms[zone]);
+            }
             updateHeaderUI();
             renderPartyUI();
             showToast('1 갈레온을 사용해 멋진 소품을 배치했습니다!');
